@@ -1,18 +1,7 @@
 func Header(page : &mut HtmlPage) {
     #html {
         <header>
-          <script>{"""
-            function toggleTheme() {
-                document.body.classList.toggle('light-theme');
-                const isLight = document.body.classList.contains('light-theme');
-                localStorage.setItem('theme', isLight ? 'light' : 'dark');
-            }
-            // Check local storage or preference immediately to avoid flash
-            const savedTheme = localStorage.getItem('theme');
-            if (savedTheme === 'light') {
-                document.body.classList.add('light-theme');
-            }
-          """}</script>
+          
           <div class="container nav">
             <a href="/" class="logo"><img src="/Logo.png" alt="Chemical logo"/><span>Chemical</span></a>
             <nav class="nav-links">
@@ -37,4 +26,20 @@ func Header(page : &mut HtmlPage) {
           </div>
         </header>
     }
+    page_append_script(page, header_script())
+}
+
+func header_script() : std::string {
+    return """
+            function toggleTheme() {
+                document.body.classList.toggle('light-theme');
+                const isLight = document.body.classList.contains('light-theme');
+                localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            }
+            // Check local storage or preference immediately to avoid flash
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                document.body.classList.add('light-theme');
+            }
+          """
 }

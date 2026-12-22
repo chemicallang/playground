@@ -7,7 +7,12 @@ func GlobalStyles(page : &mut HtmlPage) {
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
             <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
         </head>
-        <style>{"""
+    }
+    page_append_style(page, global_css())
+}
+
+func global_css() : std::string {
+    return """
             /* ============================================================
                CHEMICAL - DESIGN SYSTEM
                Aesthetic: precision instrument. Near-black ink, warm
@@ -274,6 +279,21 @@ func GlobalStyles(page : &mut HtmlPage) {
                 scroll-behavior: auto !important;
               }
             }
-        """}</style>
-    }
+        """
+}
+
+// Raw-text elements (<style>/<script>) are emitted verbatim by the #html
+// macro, so their bodies are appended as markup instead of interpolated.
+func page_append_style(page : &mut HtmlPage, css : std::string) {
+    var out = std::string("<style>")
+    out.append_string(&css)
+    out.append_view(std::string_view("</style>"))
+    page.append_html(std::str.make_string(&out))
+}
+
+func page_append_script(page : &mut HtmlPage, js : std::string) {
+    var out = std::string("<script>")
+    out.append_string(&js)
+    out.append_view(std::string_view("</script>"))
+    page.append_html(std::str.make_string(&out))
 }

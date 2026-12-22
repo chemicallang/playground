@@ -137,7 +137,7 @@ func PlaygroundPage(page : &mut HtmlPage) {
     var embeddedLangsCompSet = getEmbeddedLangsCompSet()
     var componentsCompSet = getComponentsCompSet()
     #html {
-        <style>{"""
+        @{page_append_style(page, """
             button.active {
                 background-color : var(--accent-dim);
                 color: var(--accent);
@@ -182,8 +182,8 @@ func PlaygroundPage(page : &mut HtmlPage) {
             @media (max-width: 900px) {
                 .pane-title { display: none; }
             }
-        """}</style>
-        <script>{"""
+        """)}
+        @{page_append_script(page, """
         function create_tabs_from_comp_set(main, mod) {
             return [
                 {
@@ -200,29 +200,29 @@ func PlaygroundPage(page : &mut HtmlPage) {
                 }
             ]
         }
-        """}</script>
+        """)}
         <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
-        <script>{"""
+        @{page_append_script(page, """
         require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
-        """}</script>
-        <script>window.strListMapTabs = create_tabs_from_comp_set(`{strListMapCompSet.main}`, `{strListMapCompSet.mod}`)</script>
-        <script>window.exprStrTabs = create_tabs_from_comp_set(`{exprStrCompSet.main}`, `{exprStrCompSet.mod}`)</script>
-        <script>window.embeddedLangsTabs = create_tabs_from_comp_set(`{embeddedLangsCompSet.main}`, `{embeddedLangsCompSet.mod}`)</script>
-        <script>window.componentTabs = create_tabs_from_comp_set(`{componentsCompSet.main}`, `{componentsCompSet.mod}`)</script>
-<script>window.fileopsTabs = create_tabs_from_comp_set(`{getFileopsSet().main}`, `{getFileopsSet().mod}`)</script>
-<script>window.timetellerTabs = create_tabs_from_comp_set(`{getTimetellerSet().main}`, `{getTimetellerSet().mod}`)</script>
-<script>window.jsnTabs = create_tabs_from_comp_set(`{getJsnSet().main}`, `{getJsnSet().mod}`)</script>
-<script>window.uuidgenTabs = create_tabs_from_comp_set(`{getUuidgenSet().main}`, `{getUuidgenSet().mod}`)</script>
-<script>window.hashpassTabs = create_tabs_from_comp_set(`{getHashpassSet().main}`, `{getHashpassSet().mod}`)</script>
-<script>window.fetchrTabs = create_tabs_from_comp_set(`{getFetchrSet().main}`, `{getFetchrSet().mod}`)</script>
-<script>window.envbeeTabs = create_tabs_from_comp_set(`{getEnvbeeSet().main}`, `{getEnvbeeSet().mod}`)</script>
-<script>window.runprocTabs = create_tabs_from_comp_set(`{getRunprocSet().main}`, `{getRunprocSet().mod}`)</script>
-<script>window.pathwaysTabs = create_tabs_from_comp_set(`{getPathwaysSet().main}`, `{getPathwaysSet().mod}`)</script>
-<script>window.digestTabs = create_tabs_from_comp_set(`{getDigestSet().main}`, `{getDigestSet().mod}`)</script>
-<script>window.shrinkitTabs = create_tabs_from_comp_set(`{getShrinkitSet().main}`, `{getShrinkitSet().mod}`)</script>
-<script>window.hexitTabs = create_tabs_from_comp_set(`{getHexitSet().main}`, `{getHexitSet().mod}`)</script>
-<script>window.docsmithTabs = create_tabs_from_comp_set(`{getDocsmithSet().main}`, `{getDocsmithSet().mod}`)</script>
-        <script>{"""
+        """)}
+        @{ append_tab_set(page, std::string_view("strListMapTabs"), strListMapCompSet) }
+        @{ append_tab_set(page, std::string_view("exprStrTabs"), exprStrCompSet) }
+        @{ append_tab_set(page, std::string_view("embeddedLangsTabs"), embeddedLangsCompSet) }
+        @{ append_tab_set(page, std::string_view("componentTabs"), componentsCompSet) }
+@{ append_tab_set(page, std::string_view("fileopsTabs"), getFileopsSet()) }
+@{ append_tab_set(page, std::string_view("timetellerTabs"), getTimetellerSet()) }
+@{ append_tab_set(page, std::string_view("jsnTabs"), getJsnSet()) }
+@{ append_tab_set(page, std::string_view("uuidgenTabs"), getUuidgenSet()) }
+@{ append_tab_set(page, std::string_view("hashpassTabs"), getHashpassSet()) }
+@{ append_tab_set(page, std::string_view("fetchrTabs"), getFetchrSet()) }
+@{ append_tab_set(page, std::string_view("envbeeTabs"), getEnvbeeSet()) }
+@{ append_tab_set(page, std::string_view("runprocTabs"), getRunprocSet()) }
+@{ append_tab_set(page, std::string_view("pathwaysTabs"), getPathwaysSet()) }
+@{ append_tab_set(page, std::string_view("digestTabs"), getDigestSet()) }
+@{ append_tab_set(page, std::string_view("shrinkitTabs"), getShrinkitSet()) }
+@{ append_tab_set(page, std::string_view("hexitTabs"), getHexitSet()) }
+@{ append_tab_set(page, std::string_view("docsmithTabs"), getDocsmithSet()) }
+        @{page_append_script(page, """
 
             window.mostBasicTabs = create_tabs_from_comp_set(`@extern
 public func printf(format : *char, _ : any...)
@@ -617,7 +617,7 @@ source "main.ch"
 
                 }); // End require
             })
-        """}</script>
+        """)}
         <div>
             {GlobalStyles(page)}
             {Header(page)}
@@ -625,27 +625,7 @@ source "main.ch"
                 <div id="error-box-msg" class={error_msg_container(page)}></div>
             </div>
             <div class={textarea_container(page)}>
-                <style>{"""
-                    @media (max-width: 768px) {
-                        ."""}{textarea_container(page)}{""" {
-                            flex-direction: column;
-                            padding: 12px 12px 16px;
-                            gap: 12px;
-                        }
-                        ."""}{editor_container(page)}{""" {
-                            min-height: 62vh;
-                        }
-                    }
-                    @media (max-width: 480px) {
-                        ."""}{editor_container(page)}{""" {
-                            min-height: 55vh;
-                        }
-                        ."""}{editor_tab_button(page)}{""" {
-                            padding: 6px 8px;
-                            font-size: 11px;
-                        }
-                    }
-                """}</style>
+                @{ append_media_queries(page) }
                 <div class={editor_container(page)}>
                     <div class={editor_toolbar(page)}>
                         <span class="pane-title">Editor</span>
@@ -696,7 +676,7 @@ source "main.ch"
             </div>
 
             <!-- Settings modal -->
-            <style>{"""
+            @{page_append_style(page, """
                 #settings-modal.modal-hidden { display:none; }
                 #settings-modal { position:fixed; inset:0; z-index:2000; }
                 .modal-backdrop { position:absolute; inset:0; background:rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
@@ -762,7 +742,7 @@ source "main.ch"
                     color: var(--text);
                     background: var(--bg-inset);
                 }
-            """}</style>
+            """)}
             <div id="settings-modal" class="modal-hidden" role="dialog" aria-modal="true" aria-hidden="true">
               <div class="modal-backdrop" id="settings-backdrop"></div>
               <div class="modal-card" role="document" id="settings-card">
@@ -808,4 +788,33 @@ source "main.ch"
             {Footer(page)}
         </div>
     }
+}
+func cstr_view(value : *char) : std::string_view {
+    return unsafe(std::string_view.make_no_len(value))
+}
+
+func append_tab_set(page : &mut HtmlPage, name : std::string_view, set : CompilationSet) {
+    var js = std::string()
+    js.append_view(std::string_view("window."))
+    js.append_view(&name)
+    js.append_view(std::string_view(" = create_tabs_from_comp_set(`"))
+    js.append_view(cstr_view(set.main))
+    js.append_view(std::string_view("`, `"))
+    js.append_view(cstr_view(set.mod))
+    js.append_view(std::string_view("`)\n"))
+    page_append_script(page, js)
+}
+
+func append_media_queries(page : &mut HtmlPage) {
+    var media_css = std::string()
+    media_css.append_view(std::string_view("@media (max-width: 768px) {\n    ."))
+    media_css.append_view(cstr_view(textarea_container(page)))
+    media_css.append_view(std::string_view(" {\n        flex-direction: column;\n        padding: 12px 12px 16px;\n        gap: 12px;\n    }\n    ."))
+    media_css.append_view(cstr_view(editor_container(page)))
+    media_css.append_view(std::string_view(" {\n        min-height: 62vh;\n    }\n}\n@media (max-width: 480px) {\n    ."))
+    media_css.append_view(cstr_view(editor_container(page)))
+    media_css.append_view(std::string_view(" {\n        min-height: 55vh;\n    }\n    ."))
+    media_css.append_view(cstr_view(editor_tab_button(page)))
+    media_css.append_view(std::string_view(" {\n        padding: 6px 8px;\n        font-size: 11px;\n    }\n}\n"))
+    page_append_style(page, media_css)
 }

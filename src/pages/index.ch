@@ -1,4 +1,5 @@
 func MainPage(page : &mut HtmlPage) {
+    page_append_style(page, index_css())
     #html {
         <div>
             <head>
@@ -7,7 +8,174 @@ func MainPage(page : &mut HtmlPage) {
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
             </head>
             {GlobalStyles(page)}
-            <style>{"""
+            
+            <div class="hero">
+                <div class="container hero-grid">
+                    <div>
+                        <div class="kicker rise">Native &middot; Memory-safe &middot; No GC</div>
+                        <h1 class="rise rise-1">Systems programming, <em>without the baggage.</em></h1>
+                        <p class="hero-lede rise rise-2">Chemical compiles to C and runs at native speed. Memory safety without a garbage collector, and HTML/CSS as first-class citizens of the language itself.</p>
+                        <div class="hero-actions rise rise-3">
+                            <a href="/playground"><button class="btn btn-primary">Try the Playground</button></a>
+                            <a href="https://docs.chemicallang.com" target="_blank"><button class="btn btn-ghost">Read the Docs</button></a>
+                        </div>
+                        <div class="hero-meta rise rise-4">
+                            <span><i></i>compiles to C</span>
+                            <span><i></i>zero GC pauses</span>
+                            <span><i></i>HTML/CSS macros</span>
+                        </div>
+                    </div>
+                    <div class="code-window rise rise-2">
+                        <div class="code-window-bar">
+                            <span class="code-window-dot on"></span>
+                            <span class="code-window-dot"></span>
+                            <span class="code-window-dot"></span>
+                            <span class="code-window-name">main.ch</span>
+                        </div>
+                        <pre><span class="tk-cm">// HTML is part of the language, not a template engine</span>
+<span class="tk-kw">func</span> <span class="tk-fn">Greeting</span>(page : &amp;mut HtmlPage) &#123;
+    <span class="tk-kw">#html</span> &#123;
+        &lt;<span class="tk-html">div</span> class=<span class="tk-str">"card"</span>&gt;
+            &lt;<span class="tk-html">h1</span>&gt;Hello, Chemical!&lt;/<span class="tk-html">h1</span>&gt;
+        &lt;/<span class="tk-html">div</span>&gt;
+    &#125;
+&#125;</pre>
+                    </div>
+                </div>
+            </div>
+
+            <div class="install-strip">
+                <div class="container install-inner">
+                    <div class="install-tabs">
+                        <div class="install-tab active" onclick="selectInstallTab('bash', event)">bash</div>
+                        <div class="install-tab" onclick="selectInstallTab('bash-tcc', event)">bash + tcc</div>
+                        <div class="install-tab" onclick="selectInstallTab('ps', event)">powershell</div>
+                        <div class="install-tab" onclick="selectInstallTab('ps-tcc', event)">pwsh + tcc</div>
+                    </div>
+                    <div class="install-cmd-box">
+                        <span class="prompt">$</span>
+                        <code id="install-cmd">curl -sSL https://chemicallang.com/install.sh | bash</code>
+                        <button class="copy-btn" onclick="copyInstallCommand()">copy</button>
+                    </div>
+                </div>
+            </div>
+
+            <section id="features">
+                <div class="container">
+                    <div class="section-head">
+                        <div class="kicker">Why Chemical</div>
+                        <h2 class="section-title">Built for people who care about what the machine is doing.</h2>
+                        <p class="section-sub">No hidden runtime, no stop-the-world pauses, no template language bolted on. What you write is what runs.</p>
+                    </div>
+                    <div class="features-grid">
+                        <div class="card feature-card">
+                            <span class="feature-num">01</span>
+                            <h3>Native &amp; fast</h3>
+                            <p>Compiles to C and runs via TinyCC or LLVM. Predictable, measurable performance with zero garbage-collection overhead.</p>
+                        </div>
+                        <div class="card feature-card">
+                            <span class="feature-num">02</span>
+                            <h3>Memory safe</h3>
+                            <p>Ownership and borrow checking at compile time. Whole classes of bugs eliminated before the program ever runs.</p>
+                        </div>
+                        <div class="card feature-card">
+                            <span class="feature-num">03</span>
+                            <h3>Web-native macros</h3>
+                            <p>HTML and CSS macros are parsed by compiler plugins, so markup is type-checked with the rest of your program.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="explore" style="padding-top: 0;">
+                <div class="container">
+                    <div class="section-head">
+                        <div class="kicker">Explore</div>
+                        <h2 class="section-title">Everything around the language.</h2>
+                    </div>
+                    <div class="explore-grid">
+                        <a href="https://docs.chemicallang.com" target="_blank" class="card nav-card">
+                            <div>
+                                <h3>Documentation</h3>
+                                <p>Guides and tutorials covering syntax, memory safety, and the web macros.</p>
+                            </div>
+                            <span class="nav-card-arrow">&#8594;</span>
+                        </a>
+                        <a href="https://api.chemicallang.com" target="_blank" class="card nav-card">
+                            <div>
+                                <h3>API Reference</h3>
+                                <p>The standard library and core modules, documented in full.</p>
+                            </div>
+                            <span class="nav-card-arrow">&#8594;</span>
+                        </a>
+                        <a href="/playground" class="card nav-card">
+                            <div>
+                                <h3>Playground</h3>
+                                <p>Write, compile, and run Chemical in the browser. No install needed.</p>
+                            </div>
+                            <span class="nav-card-arrow">&#8594;</span>
+                        </a>
+                        <a href="https://chemicallang.github.io/components" target="_blank" class="card nav-card">
+                            <div>
+                                <h3>Components</h3>
+                                <p>Reactive UI components built with the HTML/CSS macros, live.</p>
+                            </div>
+                            <span class="nav-card-arrow">&#8594;</span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section id="download" style="padding-top: 0;">
+                <div class="container">
+                    <div class="section-head">
+                        <div class="kicker">Get Chemical</div>
+                        <h2 class="section-title">Pick your platform.</h2>
+                    </div>
+                    <p class="latest-tag">Latest release: <a href="https://github.com/chemicallang/chemical/releases/tag/v0.6.8" target="_blank">v0.6.8</a></p>
+                    <div class="download-grid">
+                        <div class="card os-card">
+                            <div class="os-head"><h3>Windows</h3><span class="arch">x64 / arm64</span></div>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
+                        </div>
+                        <div class="card os-card">
+                            <div class="os-head"><h3>Linux</h3><span class="arch">x64 / arm64</span></div>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
+                        </div>
+                        <div class="card os-card">
+                            <div class="os-head"><h3>macOS</h3><span class="arch">Intel / Silicon</span></div>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64.zip"><span>Intel (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64-tcc.zip"><span>Intel (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64-lsp.zip"><span>Intel (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64.zip"><span>Apple Silicon (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64-tcc.zip"><span>Apple Silicon (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64-lsp.zip"><span>Apple Silicon (LSP)</span><span class="arch">zip</span></a>
+                        </div>
+                    </div>
+                    <p class="pre-alpha-note">Chemical is in <strong style="color:var(--text-secondary);">pre-alpha</strong>. More builds on <a href="https://github.com/chemicallang/chemical/releases" target="_blank">GitHub Releases</a>.</p>
+                </div>
+            </section>
+
+            {Footer(page)}
+
+            
+        </div>
+    }
+    page_append_script(page, index_js())
+}
+
+func index_css() : std::string {
+    return """
                 /* --- HERO --- */
                 .hero { padding: 120px 0 88px; border-bottom: 1px solid var(--line); }
                 .hero-grid {
@@ -235,167 +403,11 @@ func MainPage(page : &mut HtmlPage) {
                     .install-cmd-box code { font-size: 0.78rem; }
                     .os-head .arch { display: none; }
                 }
-            """}</style>
-            <div class="hero">
-                <div class="container hero-grid">
-                    <div>
-                        <div class="kicker rise">Native &middot; Memory-safe &middot; No GC</div>
-                        <h1 class="rise rise-1">Systems programming, <em>without the baggage.</em></h1>
-                        <p class="hero-lede rise rise-2">Chemical compiles to C and runs at native speed. Memory safety without a garbage collector, and HTML/CSS as first-class citizens of the language itself.</p>
-                        <div class="hero-actions rise rise-3">
-                            <a href="/playground"><button class="btn btn-primary">Try the Playground</button></a>
-                            <a href="https://docs.chemicallang.com" target="_blank"><button class="btn btn-ghost">Read the Docs</button></a>
-                        </div>
-                        <div class="hero-meta rise rise-4">
-                            <span><i></i>compiles to C</span>
-                            <span><i></i>zero GC pauses</span>
-                            <span><i></i>HTML/CSS macros</span>
-                        </div>
-                    </div>
-                    <div class="code-window rise rise-2">
-                        <div class="code-window-bar">
-                            <span class="code-window-dot on"></span>
-                            <span class="code-window-dot"></span>
-                            <span class="code-window-dot"></span>
-                            <span class="code-window-name">main.ch</span>
-                        </div>
-                        <pre><span class="tk-cm">// HTML is part of the language, not a template engine</span>
-<span class="tk-kw">func</span> <span class="tk-fn">Greeting</span>(page : &amp;mut HtmlPage) &#123;
-    <span class="tk-kw">#html</span> &#123;
-        &lt;<span class="tk-html">div</span> class=<span class="tk-str">"card"</span>&gt;
-            &lt;<span class="tk-html">h1</span>&gt;Hello, Chemical!&lt;/<span class="tk-html">h1</span>&gt;
-        &lt;/<span class="tk-html">div</span>&gt;
-    &#125;
-&#125;</pre>
-                    </div>
-                </div>
-            </div>
+            """
+}
 
-            <div class="install-strip">
-                <div class="container install-inner">
-                    <div class="install-tabs">
-                        <div class="install-tab active" onclick="selectInstallTab('bash', event)">bash</div>
-                        <div class="install-tab" onclick="selectInstallTab('bash-tcc', event)">bash + tcc</div>
-                        <div class="install-tab" onclick="selectInstallTab('ps', event)">powershell</div>
-                        <div class="install-tab" onclick="selectInstallTab('ps-tcc', event)">pwsh + tcc</div>
-                    </div>
-                    <div class="install-cmd-box">
-                        <span class="prompt">$</span>
-                        <code id="install-cmd">curl -sSL https://chemicallang.com/install.sh | bash</code>
-                        <button class="copy-btn" onclick="copyInstallCommand()">copy</button>
-                    </div>
-                </div>
-            </div>
-
-            <section id="features">
-                <div class="container">
-                    <div class="section-head">
-                        <div class="kicker">Why Chemical</div>
-                        <h2 class="section-title">Built for people who care about what the machine is doing.</h2>
-                        <p class="section-sub">No hidden runtime, no stop-the-world pauses, no template language bolted on. What you write is what runs.</p>
-                    </div>
-                    <div class="features-grid">
-                        <div class="card feature-card">
-                            <span class="feature-num">01</span>
-                            <h3>Native &amp; fast</h3>
-                            <p>Compiles to C and runs via TinyCC or LLVM. Predictable, measurable performance with zero garbage-collection overhead.</p>
-                        </div>
-                        <div class="card feature-card">
-                            <span class="feature-num">02</span>
-                            <h3>Memory safe</h3>
-                            <p>Ownership and borrow checking at compile time. Whole classes of bugs eliminated before the program ever runs.</p>
-                        </div>
-                        <div class="card feature-card">
-                            <span class="feature-num">03</span>
-                            <h3>Web-native macros</h3>
-                            <p>HTML and CSS macros are parsed by compiler plugins, so markup is type-checked with the rest of your program.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="explore" style="padding-top: 0;">
-                <div class="container">
-                    <div class="section-head">
-                        <div class="kicker">Explore</div>
-                        <h2 class="section-title">Everything around the language.</h2>
-                    </div>
-                    <div class="explore-grid">
-                        <a href="https://docs.chemicallang.com" target="_blank" class="card nav-card">
-                            <div>
-                                <h3>Documentation</h3>
-                                <p>Guides and tutorials covering syntax, memory safety, and the web macros.</p>
-                            </div>
-                            <span class="nav-card-arrow">&#8594;</span>
-                        </a>
-                        <a href="https://api.chemicallang.com" target="_blank" class="card nav-card">
-                            <div>
-                                <h3>API Reference</h3>
-                                <p>The standard library and core modules, documented in full.</p>
-                            </div>
-                            <span class="nav-card-arrow">&#8594;</span>
-                        </a>
-                        <a href="/playground" class="card nav-card">
-                            <div>
-                                <h3>Playground</h3>
-                                <p>Write, compile, and run Chemical in the browser. No install needed.</p>
-                            </div>
-                            <span class="nav-card-arrow">&#8594;</span>
-                        </a>
-                        <a href="https://chemicallang.github.io/components" target="_blank" class="card nav-card">
-                            <div>
-                                <h3>Components</h3>
-                                <p>Reactive UI components built with the HTML/CSS macros, live.</p>
-                            </div>
-                            <span class="nav-card-arrow">&#8594;</span>
-                        </a>
-                    </div>
-                </div>
-            </section>
-
-            <section id="download" style="padding-top: 0;">
-                <div class="container">
-                    <div class="section-head">
-                        <div class="kicker">Get Chemical</div>
-                        <h2 class="section-title">Pick your platform.</h2>
-                    </div>
-                    <p class="latest-tag">Latest release: <a href="https://github.com/chemicallang/chemical/releases/tag/v0.6.8" target="_blank">v0.6.8</a></p>
-                    <div class="download-grid">
-                        <div class="card os-card">
-                            <div class="os-head"><h3>Windows</h3><span class="arch">x64 / arm64</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/windows-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
-                        </div>
-                        <div class="card os-card">
-                            <div class="os-head"><h3>Linux</h3><span class="arch">x64 / arm64</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/linux-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
-                        </div>
-                        <div class="card os-card">
-                            <div class="os-head"><h3>macOS</h3><span class="arch">Intel / Silicon</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64.zip"><span>Intel (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64-tcc.zip"><span>Intel (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-x64-lsp.zip"><span>Intel (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64.zip"><span>Apple Silicon (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64-tcc.zip"><span>Apple Silicon (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.8/macos-arm64-lsp.zip"><span>Apple Silicon (LSP)</span><span class="arch">zip</span></a>
-                        </div>
-                    </div>
-                    <p class="pre-alpha-note">Chemical is in <strong style="color:var(--text-secondary);">pre-alpha</strong>. More builds on <a href="https://github.com/chemicallang/chemical/releases" target="_blank">GitHub Releases</a>.</p>
-                </div>
-            </section>
-
-            {Footer(page)}
-
-            <script>{"""
+func index_js() : std::string {
+    return """
                 // --- INSTALL COMMANDS ---
                 function copyInstallCommand() {
                     const cmd = document.getElementById('install-cmd').textContent;
@@ -447,7 +459,5 @@ func MainPage(page : &mut HtmlPage) {
                     }, { threshold: 0.12 });
                     io.observe(el);
                 });
-            """}</script>
-        </div>
-    }
+            """
 }

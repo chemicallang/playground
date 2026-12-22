@@ -214,8 +214,24 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://chemicallang.com/playground
 ssh playground 'journalctl -u playground.service -n 50 --no-pager'
 ```
 
-Submit a hello-world through the advertised compiler version (the setup script
-does this automatically) and confirm it compiles and runs.
+Then run a real compile round-trip against the deployed service (this is the
+only check that proves the advertised compiler + Docker image actually work):
+
+```bash
+# POST the same JSON the setup script sends to the server's /submit, with
+# settings.version set to the advertised version and a hello-world program.
+ssh playground 'curl -s -X POST --data-binary @- http://127.0.0.1:8080/submit' < submit.json
+```
+
+Expect `{ "type" : "output", "status" : 0, ... }`. A `status` of `-1` means the
+Docker timeout was hit; a non-zero status with empty output means the compiler
+or the produced binary failed inside the container.
+
+Known issue (as of Chemical 0.6.7/0.6.8): `--use-tcc` output segfaults on any
+program that touches stdio, while LLVM output works. The playground therefore
+defaults to LLVM (`use-tcc` unchecked). Re-check this before advertising a new
+version, and do not assume the `-tcc-ubuntu` image is different - it crashes
+too.
 
 ## Gotchas
 

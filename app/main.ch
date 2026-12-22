@@ -11,14 +11,26 @@ public func main(argc : int, argv : **char) : int {
 
     var srv = server.Server(cfg);
 
+    // Render the pages once, minified, and share them read-only across workers.
+    var main_page = HtmlPage()
+    MainPage(&mut main_page)
+    main_page.appendTitle("Chemical | Programming Language")
+    main_page.appendPngFavicon("Favicon.png")
+    main_page.set_minify(true)
+    var home_html = std::arc(main_page.toString())
+
+    var pg_page = HtmlPage()
+    PlaygroundPage(&mut pg_page)
+    pg_page.appendTitle("Playground | Chemical")
+    pg_page.appendPngFavicon("Favicon.png")
+    pg_page.set_minify(true)
+    var playground_html = std::arc(pg_page.toString())
+
     // Register root handler
-    srv.router.add("GET", "/", ||(req) => {
-        var main_page = HtmlPage()
-        MainPage(&mut main_page)
-        main_page.appendTitle("Chemical | Programming Language")
-        main_page.appendPngFavicon("Favicon.png")
-        var html = main_page.toString();
-        return http::response_html(200u, html.to_view())
+    srv.router.add("GET", "/", |home_html|(req) => {
+        var res = http::response_html(200u, home_html.get().to_view())
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
+        return res
     });
 
     // HEAD request handler (used by Microsoft to check domain ownership)
@@ -30,13 +42,10 @@ public func main(argc : int, argv : **char) : int {
     })
 
     // Register playground handler
-    srv.router.add("GET", "/playground", ||(req) => {
-        var pg_page = HtmlPage()
-        PlaygroundPage(&mut pg_page)
-        pg_page.appendTitle("Playground | Chemical")
-        pg_page.appendPngFavicon("Favicon.png")
-        var html = pg_page.toString();
-        return http::response_html(200u, html.to_view())
+    srv.router.add("GET", "/playground", |playground_html|(req) => {
+        var res = http::response_html(200u, playground_html.get().to_view())
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
+        return res
     });
 
     srv.router.add("GET", "/Favicon.png", ||(req) => {
@@ -83,6 +92,7 @@ func serve_asset(dev_path : std::string_view, prod_path : std::string_view) : ht
         var Ok(bytes) = read else unsafe { unreachable }
         var res = http::response_bytes(200u, bytes.as_span())
         res.set_header_view(std::string_view("Content-Type"), std::string_view("image/png"))
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=86400"))
         return res
     }
     return http::response_not_found()

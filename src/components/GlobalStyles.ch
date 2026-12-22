@@ -285,15 +285,17 @@ func global_css() : std::string {
 // Raw-text elements (<style>/<script>) are emitted verbatim by the #html
 // macro, so their bodies are appended as markup instead of interpolated.
 func page_append_style(page : &mut HtmlPage, css : std::string) {
+    var min = minify_css(css.to_view())
     var out = std::string("<style>")
-    out.append_string(&css)
+    out.append_string(&min)
     out.append_view(std::string_view("</style>"))
     page.append_html(std::str.make_string(&out))
 }
 
 func page_append_script(page : &mut HtmlPage, js : std::string) {
+    var min = minify_js(js.to_view())
     var out = std::string("<script>")
-    out.append_string(&js)
+    out.append_string(&min)
     out.append_view(std::string_view("</script>"))
     page.append_html(std::str.make_string(&out))
 }

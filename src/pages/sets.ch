@@ -329,14 +329,14 @@ public func main() : int {
 
     var rd = fs::read_entire_file(path.data());
     if(rd is Result.Ok) {
-        var Ok(vec) = rd else unreachable;
+        var Ok(vec) = rd else unsafe { unreachable };
         printf("Read: %s", vec.data() as *char);
         printf("Size: %zu bytes\\n", vec.size());
     }
 
     var m = fs::metadata(path.data());
     if(m is Result.Ok) {
-        var Ok(meta) = m else unreachable;
+        var Ok(meta) = m else unsafe { unreachable };
         printf("File: %s, Size: %zu\\n", if(meta.is_file) "yes" else "no", meta.len);
     }
 
@@ -420,12 +420,12 @@ public func main() : int {
 
     var output = string();
     var counts = vector<u64>();
-    var encoder = JsonEncoder { buffer : &raw mut output, counts : &raw mut counts };
+    var encoder = JsonEncoder::from_parts(&mut output, &mut counts);
     encoder.encode_null();
     printf("null -> %s\\n", output.data());
 
     output.clear();
-    var encoder2 = JsonEncoder { buffer : &raw mut output, counts : &raw mut counts };
+    var encoder2 = JsonEncoder::from_parts(&mut output, &mut counts);
     encoder2.encode_str("hello chemical");
     printf("str -> %s\\n", output.data());
 
@@ -453,24 +453,36 @@ using namespace uuid;
 public func main() : int {
     printf("UUID v4 (random):\\n");
     for(var i = 0; i < 3; i++) {
-        printf("  %s\\n", uuid::v4().to_string().data());
+        var gen = uuid::v4();
+        if(gen is Result.Ok) {
+            var Ok(u) = gen else unsafe { unreachable };
+            printf("  %s\\n", u.to_string().data());
+        }
     }
 
     printf("\\nUUID v7 (time-ordered):\\n");
     for(var i = 0; i < 3; i++) {
-        printf("  %s\\n", uuid::v7().to_string().data());
+        var gen = uuid::v7();
+        if(gen is Result.Ok) {
+            var Ok(u) = gen else unsafe { unreachable };
+            printf("  %s\\n", u.to_string().data());
+        }
     }
 
     var parsed = uuid::parse(string_view("550e8400-e29b-41d4-a716-446655440000"));
     if(parsed is Result.Ok) {
-        var Ok(u) = parsed else unreachable;
+        var Ok(u) = parsed else unsafe { unreachable };
         printf("\\nParsed: %s\\n", u.to_string().data());
     }
 
-    var u1 = uuid::v4();
-    var u2 = uuid::v4();
-    printf("\\nu1 == u2: %s\\n", if(u1.equals(&u2)) "true" else "false");
-    printf("u1 cmp u2: %d\\n", u1.compare(&u2));
+    var g1 = uuid::v4();
+    var g2 = uuid::v4();
+    if(g1 is Result.Ok && g2 is Result.Ok) {
+        var Ok(u1) = g1 else unsafe { unreachable };
+        var Ok(u2) = g2 else unsafe { unreachable };
+        printf("\\nu1 == u2: %s\\n", if(u1.equals(&u2)) "true" else "false");
+        printf("u1 cmp u2: %d\\n", u1.compare(&u2));
+    }
     return 0;
 }
 """,
@@ -559,18 +571,18 @@ public func main() : int {
 
     var client = http::Client();
 
-    var r1 = client.get(string_view("http://127.0.0.1:9090/"));
+    var r1 = client.get_view(string_view("http://127.0.0.1:9090/"));
     if(r1 is Result.Ok) {
-        var Ok(resp) = r1 else unreachable;
-        var str = resp.body.read_to_string();
+        var Ok(resp) = r1 else unsafe { unreachable };
+        var str = resp.body.read_to_string_opt();
         var body = str.take();
         printf("GET /: %s (status=%u)\\n", body.data(), resp.status);
     }
 
-    var r2 = client.get(string_view("http://127.0.0.1:9090/api"));
+    var r2 = client.get_view(string_view("http://127.0.0.1:9090/api"));
     if(r2 is Result.Ok) {
-        var Ok(resp) = r2 else unreachable;
-        var str = resp.body.read_to_string();
+        var Ok(resp) = r2 else unsafe { unreachable };
+        var str = resp.body.read_to_string_opt();
         var body = str.take();
         printf("GET /api: %s\\n", body.data());
     }
@@ -603,33 +615,33 @@ using namespace environment;
 public func main() : int {
     var home_opt = environment::home_dir();
     if(home_opt is Option.Some) {
-        var Some(home) = home_opt else unreachable;
+        var Some(home) = home_opt else unsafe { unreachable };
         printf("HOME: %s\\n", home.data());
     }
 
     var user_opt = environment::user_name();
     if(user_opt is Option.Some) {
-        var Some(user) = user_opt else unreachable;
+        var Some(user) = user_opt else unsafe { unreachable };
         printf("USER: %s\\n", user.data());
     }
 
     var shell_opt = environment::shell();
     if(shell_opt is Option.Some) {
-        var Some(s) = shell_opt else unreachable;
+        var Some(s) = shell_opt else unsafe { unreachable };
         printf("SHELL: %s\\n", s.data());
     }
 
     var lang = environment::get_or(string_view("LANG"), string_view("en_US.UTF-8"));
     printf("LANG: %s\\n", lang.data());
 
-    var set_r = environment::set(string_view("CHEMICAL_DEMO"), string_view("works!"));
+    var set_r = unsafe(environment::set(string_view("CHEMICAL_DEMO"), string_view("works!")));
     if(set_r is Result.Ok) {
         var check = environment::get(string_view("CHEMICAL_DEMO"));
         if(check is Option.Some) {
-            var Some(v) = check else unreachable;
+            var Some(v) = check else unsafe { unreachable };
             printf("CHEMICAL_DEMO: %s\\n", v.data());
         }
-        environment::unset(string_view("CHEMICAL_DEMO"));
+        unsafe(environment::unset(string_view("CHEMICAL_DEMO")));
     }
     return 0;
 }
@@ -658,7 +670,7 @@ public func main() : int {
     args.push(string_view("hello from Chemical"));
     var r = process::run(string_view("echo"), args);
     if(r is Result.Ok) {
-        var Ok(result) = r else unreachable;
+        var Ok(result) = r else unsafe { unreachable };
         var out = string(result.output.stdout_data.data() as *char, result.output.stdout_data.size());
         printf("  stdout: %s", out.data());
         printf("  exit: %d, success: %s\\n", result.status.code, if(result.success) "true" else "false");
@@ -667,7 +679,7 @@ public func main() : int {
     printf("\\nShell command 'whoami':\\n");
     var r2 = process::run_shell(string_view("whoami"));
     if(r2 is Result.Ok) {
-        var Ok(result) = r2 else unreachable;
+        var Ok(result) = r2 else unsafe { unreachable };
         var out = string(result.output.stdout_data.data() as *char, result.output.stdout_data.size());
         printf("  user: %s", out.data());
     }
@@ -678,7 +690,7 @@ public func main() : int {
     cfg.args.push(string("Process library works!"));
     var r3 = process::execute(cfg);
     if(r3 is Result.Ok) {
-        var Ok(result) = r3 else unreachable;
+        var Ok(result) = r3 else unsafe { unreachable };
         var out = string(result.output.stdout_data.data() as *char, result.output.stdout_data.size());
         printf("  %s", out.data());
     }
@@ -706,26 +718,26 @@ using namespace path;
 public func main() : int {
     var buf : [4096]char;
 
-    var r = path::basename("/usr/bin/gcc", &raw mut buf[0], 4096);
+    var r = unsafe(path::basename("/usr/bin/gcc", &raw mut buf[0], 4096));
     if(r is Result.Ok) { printf("basename('/usr/bin/gcc'): %s\\n", buf); }
 
-    var r2 = path::dirname("/usr/bin/gcc", &raw mut buf[0], 4096);
+    var r2 = unsafe(path::dirname("/usr/bin/gcc", &raw mut buf[0], 4096));
     if(r2 is Result.Ok) { printf("dirname('/usr/bin/gcc'):  %s\\n", buf); }
 
-    var r3 = path::extension("archive.tar.gz", &raw mut buf[0], 4096);
+    var r3 = unsafe(path::extension("archive.tar.gz", &raw mut buf[0], 4096));
     if(r3 is Result.Ok) { printf("extension('archive.tar.gz'): '%s'\\n", buf); }
 
-    var r4 = path::stem("file.txt", &raw mut buf[0], 4096);
+    var r4 = unsafe(path::stem("file.txt", &raw mut buf[0], 4096));
     if(r4 is Result.Ok) { printf("stem('file.txt'):          %s\\n", buf); }
 
-    var r5 = path::join("/usr", "bin/gcc", &raw mut buf[0], 4096);
+    var r5 = unsafe(path::join("/usr", "bin/gcc", &raw mut buf[0], 4096));
     if(r5 is Result.Ok) { printf("join('/usr','bin/gcc'):    %s\\n", buf); }
 
-    var r6 = path::normalize("/usr/bin/../lib/./file.txt", &raw mut buf[0], 4096);
+    var r6 = unsafe(path::normalize("/usr/bin/../lib/./file.txt", &raw mut buf[0], 4096));
     if(r6 is Result.Ok) { printf("normalize:                 %s\\n", buf); }
 
-    printf("is_absolute('/usr'): %s\\n", if(path::is_absolute("/usr")) "true" else "false");
-    printf("is_absolute('rel'):  %s\\n", if(path::is_absolute("rel")) "true" else "false");
+    printf("is_absolute('/usr'): %s\\n", if(unsafe(path::is_absolute("/usr"))) "true" else "false");
+    printf("is_absolute('rel'):  %s\\n", if(unsafe(path::is_absolute("rel"))) "true" else "false");
     return 0;
 }
 """,
@@ -856,7 +868,7 @@ public func main() : int {
     var dec : [64]u8;
     var r = encoding::hex_decode("48656C6C6F", &raw mut dec[0], 64);
     if(r is Result.Ok) {
-        var Ok(len) = r else unreachable;
+        var Ok(len) = r else unsafe { unreachable };
         printf("Hex decode: ");
         for(var i = 0u; i < len; i++) printf("%c", dec[i] as char);
         printf("\\n");
@@ -930,7 +942,7 @@ public func main() : int {
 
     var rd = fs::read_entire_file(index_path.data());
     if(rd is Result.Ok) {
-        var Ok(vec) = rd else unreachable;
+        var Ok(vec) = rd else unsafe { unreachable };
         printf("Generated: book/index.html (%zu bytes)\\n", vec.size());
     } else {
         printf("Doc output not found!\\n");

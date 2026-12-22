@@ -8,7 +8,7 @@ enum OutputType {
 
 public func (value : &mut JsonValue) take_string() : std::string {
     if(value !is JsonValue.String) return std::string()
-    var String(str) = value else unreachable
+    var String(str) = value else unsafe { unreachable }
     // TODO: can't move while pattern matching
     var my_str = std::string()
     my_str.append_string(&str)
@@ -21,67 +21,49 @@ public struct ExecResult {
     var output : std::string
 }
 
-// popen/pclose are provided by cstd on all platforms:
-// - windows : _popen/_pclose externs + popen/pclose wrappers (cstd/windows/io/stdio.ch)
-// - posix   : popen/pclose externs (cstd/posix_linux|macos/io/stdio.ch)
-
-public func run_command(cmd_view : std::string_view) : ExecResult {
-    // build command and redirect stderr into stdout
-    var cmd = std::string()
-    cmd.append_view(&cmd_view)
-    cmd.append_view(std::string_view(" 2>&1"))
-
-    // open pipe
-    var pipe : *mut FILE = null
-    pipe = popen(cmd.data(), "r")
-    if (pipe == null) {
-        var r = ExecResult()
-        r.status = -1
-        r.output = std::string("popen failed")
-        return r
-    }
-
-    // read all output
-    var out = std::string()
-    var buf : [4096]u8
-    memset(&raw mut buf, 0, sizeof(buf))
-    while (true) {
-        var n = fread(&raw mut buf[0], 1 as size_t, 4096 as size_t, pipe as *mut FILE)
-        if (n == 0) { break; }
-        // append raw bytes (cast to char pointer)
-        out.append_with_len((&buf[0]) as *char, n as size_t)
-    }
-
-    // close and determine status
-    var raw_status : int = 0
-    raw_status = pclose(pipe)
-
-    // normalize exit code: on POSIX pclose returns wait status; extract WEXITSTATUS
-    var code = raw_status
-    comptime if (!def.windows) {
-        // if pclose failed it may return -1; otherwise extract high byte
-        if (raw_status >= 0) {
-            code = (raw_status >> 8) & 0xFF
-        } else {
-            code = -1
-        }
-    }
-
+// Run a shell command line, capturing combined stdout+stderr.
+// timeout_ms == 0 means no timeout (the process library kills the child on
+// timeout).
+public func run_command(cmd_view : std::string_view, timeout_ms : int = 0) : ExecResult {
     var res = ExecResult()
-    res.status = code
-    res.output = out
+    res.status = -1
+
+    var cmd = process::Command.new("/bin/sh")
+    cmd.arg("-c")
+    comptime if (def.windows) {
+        cmd = process::Command.new("cmd.exe")
+        cmd.arg("/C")
+    }
+    cmd.arg(std::str.make_view(cmd_view))
+    cmd.stdout(process::Stdio.Piped())
+    cmd.stderr(process::Stdio.Piped())
+    cmd.merge_stdout_stderr(true)
+    if (timeout_ms > 0) { cmd.timeout_ms(timeout_ms) }
+
+    var out = cmd.output()
+    if (out is std.Result.Ok) {
+        var Ok(o) = out else unsafe { unreachable }
+        res.status = o.exit_code()
+        var bytes = o.stdout_bytes()
+        res.output.append_with_len(bytes.data() as *char, bytes.size())
+    } else {
+        var Err(e) = out else unsafe { unreachable }
+        res.output = e.message()
+    }
     return res
 }
 
-const BASE64_CHARS : char[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789__";
-
-func base64_encode_32bit(hash : u32, out : *mut char) {
+// Six base64 characters for a 32-bit hash, most significant digit first.
+func base64_encode_32bit(hash : u32) : std::string {
+    const BASE64_CHARS : std::string_view = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789__";
+    var out = std::string()
     for (var i = 0; i < 6; i++) {
-        out[5 - i] = BASE64_CHARS[hash & 0x3F]; // Extract 6 bits
-        hash >>= 6;
+        var shift = (5 - i) * 6
+        out.append(BASE64_CHARS.at((hash >> (shift as u32)) & 0x3F));
     }
+    return out
 }
 
 func generate_random_32bit() : u32 {
-    return (rand() as u32 << 16) | rand() as u32;
+    return (unsafe(rand()) as u32 << 16) | unsafe(rand()) as u32;
 }

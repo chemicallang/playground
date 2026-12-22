@@ -13,6 +13,8 @@ import page
 import net
 import http
 import fs
+import path
+import process
 
 import test if test
 import test_env if test

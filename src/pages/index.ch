@@ -359,34 +359,34 @@ func MainPage(page : &mut HtmlPage) {
                         <div class="kicker">Get Chemical</div>
                         <h2 class="section-title">Pick your platform.</h2>
                     </div>
-                    <p class="latest-tag">Latest release: <a href="https://github.com/chemicallang/chemical/releases/tag/v0.5.11" target="_blank">v0.5.11</a></p>
+                    <p class="latest-tag">Latest release: <a href="https://github.com/chemicallang/chemical/releases/tag/v0.6.7" target="_blank">v0.6.7</a></p>
                     <div class="download-grid">
                         <div class="card os-card">
                             <div class="os-head"><h3>Windows</h3><span class="arch">x64 / arm64</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/windows-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/windows-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
                         </div>
                         <div class="card os-card">
                             <div class="os-head"><h3>Linux</h3><span class="arch">x64 / arm64</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/linux-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-x64.zip"><span>x64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-x64-tcc.zip"><span>x64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-x64-lsp.zip"><span>x64 (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-arm64.zip"><span>ARM64 (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-arm64-tcc.zip"><span>ARM64 (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/linux-arm64-lsp.zip"><span>ARM64 (LSP)</span><span class="arch">zip</span></a>
                         </div>
                         <div class="card os-card">
                             <div class="os-head"><h3>macOS</h3><span class="arch">Intel / Silicon</span></div>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-x64.zip"><span>Intel (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-x64-tcc.zip"><span>Intel (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-x64-lsp.zip"><span>Intel (LSP)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-arm64.zip"><span>Apple Silicon (LLVM)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-arm64-tcc.zip"><span>Apple Silicon (TinyCC)</span><span class="arch">zip</span></a>
-                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.5.11/macos-arm64-lsp.zip"><span>Apple Silicon (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-x64.zip"><span>Intel (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-x64-tcc.zip"><span>Intel (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-x64-lsp.zip"><span>Intel (LSP)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-arm64.zip"><span>Apple Silicon (LLVM)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-arm64-tcc.zip"><span>Apple Silicon (TinyCC)</span><span class="arch">zip</span></a>
+                            <a class="dl" href="https://github.com/chemicallang/chemical/releases/download/v0.6.7/macos-arm64-lsp.zip"><span>Apple Silicon (LSP)</span><span class="arch">zip</span></a>
                         </div>
                     </div>
                     <p class="pre-alpha-note">Chemical is in <strong style="color:var(--text-secondary);">pre-alpha</strong>. More builds on <a href="https://github.com/chemicallang/chemical/releases" target="_blank">GitHub Releases</a>.</p>

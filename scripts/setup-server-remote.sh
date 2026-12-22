@@ -73,7 +73,7 @@ source "$CONFIG"
 : "${EMAIL:=support@chemicallang.com}"
 : "${TLS_MODE:=none}"
 : "${SSH_PORT:=22}"
-: "${IMAGE_TAGS:=v0.5.11-ubuntu v0.5.10-ubuntu v0.5.9-ubuntu}"
+: "${IMAGE_TAGS:=v0.6.7-ubuntu v0.6.6-ubuntu v0.6.5-ubuntu}"
 : "${SKIP_IMAGES:=0}"
 : "${CF_CREDENTIALS_FILE:=/tmp/chemical-cloudflare.ini}"
 

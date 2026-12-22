@@ -17,7 +17,7 @@ public struct CompileSettings {
     var benchmark : bool = false;
     var bm_files : bool = false;
     var bm_modules : bool = false;
-    var version : int = V_511;
+    var version : int = V_DEFAULT;
 }
 
 func write_entrypoint_script_new(settings : &CompileSettings, outputType : OutputType, host_dir : std::string) : std::Result<UnitTy, fs::FsError> {
@@ -112,11 +112,12 @@ func write_entrypoint_script_new(settings : &CompileSettings, outputType : Outpu
 
 
     // write the file
-    var w = fs::write_text_file(script_path.data(), content.data() as *u8, content.size())
+    var script_file_path = path::Path.new(std::str.make_view(script_path.to_view()))
+    var w = fs::write(&script_file_path, content.as_bytes())
     if (w is std.Result.Err) { return w }
 
     // set the permissions on the script file
-    var perm = fs::set_permissions(script_path.data(), 0o755)
+    var perm = unsafe(fs::raw::set_permissions(script_path.data(), 0o755))
     if(perm is std.Result.Err) { return perm }
 
     // if hosting on POSIX we would chmod +x, but inside container we will invoke "sh /work/run_compile.sh" so executable bit not strictly necessary.
@@ -128,8 +129,8 @@ func shell_escape_single_quotes(orig: std::string) : std::string {
     // For every ' -> replace with '\'' (that's: single-quote, double-quote, single-quote)
     // Implementation: replace ' with '"'"'
     for (var i = 0; i < orig.size(); i += 1) {
-        const c = orig.get(i as size_t);
-        if (c == ('\'' as u8)) {
+        const c = orig.at(i as size_t);
+        if (c == '\'') {
             out.append_view(std::string_view("'\"'\"'")); // yields: '\'' when concatenated in shell
         } else {
             out.append(c);
@@ -138,22 +139,10 @@ func shell_escape_single_quotes(orig: std::string) : std::string {
     return out;
 }
 
-struct docker_worker_captured {
-    var docker_cmd : *std::string
-    var promise : *mut std.concurrent.Promise<ExecResult>
-}
-
-func docker_timeout_worker_fn(arg : *void) : *void {
-    var cap = arg as *mut docker_worker_captured
-    var result = run_command(cap.docker_cmd.to_view())
-    cap.promise.set(result)
-    return null
-}
-
-public func run_docker(container_name: &std.string, host_dir: &std.string, image_name: &std.string) : ExecResult {
+func docker_run_command(container_name: &std.string, host_dir: &std.string, image_name: &std.string) : std::string {
 
     var docker_cmd = std::string()
-    // Use conservative flags (see my previous message). You can tweak memory/cpus.
+    // Use conservative flags. You can tweak memory/cpus.
     docker_cmd.append_view(std::string_view("docker run --rm --name "))
     docker_cmd.append_string(container_name)
     docker_cmd.append_view(std::string_view(" --workdir /work --network none --user 1000:1000 --cap-drop ALL"))
@@ -170,103 +159,28 @@ public func run_docker(container_name: &std.string, host_dir: &std.string, image
     docker_cmd.append_view(std::string_view(":/work:rw\" "))
     docker_cmd.append_string(image_name)
     docker_cmd.append_view(std::string_view(" sh /work/run_compile.sh"))
+    return docker_cmd
+}
 
-    // run the docker command using your run_command helper (captures combined stdout+stderr)
+public func run_docker(container_name: &std.string, host_dir: &std.string, image_name: &std.string) : ExecResult {
+    var docker_cmd = docker_run_command(container_name, host_dir, image_name)
     return run_command(docker_cmd.to_view())
-
 }
 
 public func run_docker_with_timeout(container_name: &std.string, host_dir: &std.string, image_name: &std.string) : ExecResult {
-    var res_promise = malloc(sizeof(std.concurrent.Promise<ExecResult>)) as *mut std.concurrent.Promise<ExecResult>;
-    new(res_promise) std.concurrent.Promise<ExecResult>();
-
-    // Build docker run command
-    var docker_cmd = std.string();
-    
-    // Add OS-level timeout on Linux for extra safety
-    if(!def.windows) {
-        docker_cmd.append_view(std::string_view("timeout 10s "));
-    }
-
-   // Use conservative flags (see my previous message). You can tweak memory/cpus.
-   docker_cmd.append_view(std::string_view("docker run --rm --name "))
-   docker_cmd.append_string(container_name)
-   docker_cmd.append_view(std::string_view(" --workdir /work --network none --user 1000:1000 --cap-drop ALL"))
-   docker_cmd.append_view(std::string_view(" --security-opt no-new-privileges")); // no new privs
-   // resource limits
-   docker_cmd.append_view(std::string_view(" --pids-limit=32 --memory=128m --memory-swap=256m --cpus=0.25 --ulimit core=0"));
-   // make root filesystem read-only (only /work will be writable via a volume/tmpfs)
-   docker_cmd.append_view(std::string_view(" --read-only"));
-   docker_cmd.append_view(std::string_view(" --tmpfs /tmp:rw,mode=1777 -e TMPDIR=/work"));
-   // mount the host dir
-   // NOTE: quoting is important: we put the host_dir in double quotes
-   docker_cmd.append_view(std::string_view(" -v \""))
-   docker_cmd.append_string(host_dir)
-   docker_cmd.append_view(std::string_view(":/work:rw\" "))
-   docker_cmd.append_string(image_name)
-   docker_cmd.append_view(std::string_view(" sh /work/run_compile.sh"))
-
-    var cap = docker_worker_captured {
-        docker_cmd : &raw docker_cmd,
-        promise : res_promise
-    }
-
-    // Spawn thread
-    var worker_thread = std.concurrent.spawn(docker_timeout_worker_fn, &mut cap as *mut void);
-
-    // Timeout monitoring loop
-    var timeout_ms = 10 * 1000 // 10s
-    var elapsed: ulong = 0;
-    var interval: ulong = 50; // check every 50ms
-    var finished: bool = false;
-
-    while(elapsed < timeout_ms) {
-        std.concurrent.sleep_ms(interval);
-        elapsed += interval;
-        if(res_promise.ready) {
-            finished = true;
-            break;
-        }
-    }
-
-    if(!finished) {
-        // Timeout exceeded -> forcibly kill container
-        var kill_cmd = std.string();
-        kill_cmd.append_view(std.string_view("docker kill "));
-        kill_cmd.append_string(container_name);
-        kill_cmd.append_view(std.string_view(" 2>/dev/null"));
-        run_command(kill_cmd.to_view());
-    }
-
-    // Wait for worker thread to finish to safely capture output
-    worker_thread.join()
-
-    // Get the result from promise (partial output if killed)
-    var result: ExecResult;
-    if(res_promise.ready) {
-        result = std::replace(&mut res_promise.val, ExecResult());
-    } else {
-        // Timeout case: create dummy result
-        result = ExecResult();
-        result.status = -1;
-        result.output = std.string("Process timed out");
-    }
-
-    // Clean up promise
-    delete res_promise;
-    return result;
+    // The process runner kills the child when the timeout elapses.
+    var docker_cmd = docker_run_command(container_name, host_dir, image_name)
+    return run_command(docker_cmd.to_view(), 10 * 1000)
 }
 
 
 func compile_files_in_docker(settings : &CompileSettings, outputType : OutputType, files : &mut std::vector<std::pair<std::string, std::string>>) : DockerCompilationResult {
     // generate safe random id (as you already do)
-    var temp : [13]char
     var r1 = generate_random_32bit()
     var r2 = generate_random_32bit()
-    base64_encode_32bit(r1, &raw mut temp[0])
-    base64_encode_32bit(r2, &raw mut temp[6])
-    temp[12] = '\0'
-    var dir_name = std::string_view(&temp[0], 12)
+    var dir_name = std::string()
+    dir_name.append_string(&base64_encode_32bit(r1))
+    dir_name.append_string(&base64_encode_32bit(r2))
 
     var host_dir = std::string()
 
@@ -276,11 +190,11 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         host_dir.append_view(std::string_view("/home/playground/app/play-"))
     }
 
-    host_dir.append_view(&dir_name)
+    host_dir.append_string(&dir_name)
 
-    var created = fs::create_dir(host_dir.data())
+    var created = fs::create_dir(path::Path.new(std::str.make_view(host_dir.to_view())))
     if (created is std.Result.Err) {
-        var Err(error) = created else unreachable
+        var Err(error) = created else unsafe { unreachable }
         var msg = error.message()
         var res = DockerCompilationResult()
         res.status = -1
@@ -290,10 +204,10 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
     }
 
     // set the permissions
-    var perm_res = fs::set_permissions(host_dir.data(), 0o755);
+    var perm_res = unsafe(fs::raw::set_permissions(host_dir.data(), 0o755));
     if (perm_res is std.Result.Err) {
         // cleanup and return error
-        fs::remove_dir_all_recursive(host_dir.data());
+        fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())));
         var res = DockerCompilationResult()
         res.status = -1
         var error_msg = &mut res.error_msg;
@@ -303,14 +217,14 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
 
     // write each file into host_dir; validate file names
     while (!files.empty()) {
-        var file = files.take_last()
+        var file = files.pop_unchecked()
         if (!is_valid_filename(file.first.to_view())) {
             var res = DockerCompilationResult()
             res.status = -1
             var error_msg = &mut res.error_msg;
             error_msg.append_expr(`invalid file name`)
             // cleanup
-            fs::remove_dir_all_recursive(host_dir.data())
+            fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
             return res
         }
         if (file.second.size() > 5000) {
@@ -318,34 +232,34 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
             res.status = -1
             var error_msg = &mut res.error_msg;
             error_msg.append_expr(`file too large`)
-            fs::remove_dir_all_recursive(host_dir.data())
+            fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
             return res
         }
-        var path = std::string()
+        var file_path = std::string()
         // normalize path join with forward slash inside workspace
-        path.append_string(&host_dir)
+        file_path.append_string(&host_dir)
         // ensure backslash on Windows and forward slash on POSIX inside host path is OK; Docker will map host path
-        if (path.size() > 0 && path.get(path.size() - 1) != '/' && path.get(path.size() - 1) != '\\') {
-            path.append_view(std::string_view("/"))
+        if (file_path.size() > 0 && file_path.at(file_path.size() - 1) != '/' && file_path.at(file_path.size() - 1) != '\\') {
+            file_path.append_view(std::string_view("/"))
         }
-        path.append_string(&file.first)
-        var written = fs::write_text_file(path.data(), file.second.data() as *u8, file.second.size())
+        file_path.append_string(&file.first)
+        var written = fs::write(path::Path.new(std::str.make_view(file_path.to_view())), file.second.as_bytes())
         if (written is std.Result.Err) {
-            var Err(err) = written else unreachable;
+            var Err(err) = written else unsafe { unreachable };
             var msg = err.message()
-            printf("failed writing text file to path %s because %s\n", path.data(), msg.data());
+            unsafe { printf("failed writing text file to path %s because %s\n", file_path.data(), msg.data()); }
             var res = DockerCompilationResult()
             res.status = -1
             var error_msg = &mut res.error_msg;
-            error_msg.append_expr(`couldn't write file '${path}' in workspace '${msg}'`)
-            fs::remove_dir_all_recursive(host_dir.data())
+            error_msg.append_expr(`couldn't write file '${file_path}' in workspace '${msg}'`)
+            fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
             return res
         }
-        var perm = fs::set_permissions(path.data(), 0o755)
+        var perm = unsafe(fs::raw::set_permissions(file_path.data(), 0o755))
         if(perm is std.Result.Err) {
-            var Err(err) = perm else unreachable;
+            var Err(err) = perm else unsafe { unreachable };
             var msg = err.message()
-            printf("failed to set permissions on path %s because %s\n", path.data(), msg.data());
+            unsafe { printf("failed to set permissions on path %s because %s\n", file_path.data(), msg.data()); }
         }
     }
 
@@ -385,7 +299,7 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         res.status = -1
         var error_msg = &mut res.error_msg;
         error_msg.append_expr(`couldn't write entrypoint script`)
-        fs::remove_dir_all_recursive(host_dir.data())
+        fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
         return res
     }
 
@@ -397,9 +311,9 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         cmd_clear_acl.append_view(std::string_view("setfacl -bR '"));
         cmd_clear_acl.append_string(&esc);
         cmd_clear_acl.append_view(std::string_view("' 2>/dev/null || true"));
-        var rc1 = system(cmd_clear_acl.data());
-        if (rc1 != 0) {
-            printf("warning: setfacl returned %d (ignored)\n", rc1);
+        var rc1 = run_command(cmd_clear_acl.to_view());
+        if (rc1.status != 0) {
+            unsafe { printf("warning: setfacl returned %d (ignored)\n", rc1.status); }
         }
 
         // 2) set sane unix permissions: dirs get +x (X), files get rw for owner/group, r for others
@@ -407,9 +321,9 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         cmd_chmod.append_view(std::string_view("chmod -R u=rwX,g=rwX,o=rx '"));
         cmd_chmod.append_string(&esc);
         cmd_chmod.append_view(std::string_view("' 2>/dev/null || true"));
-        var rc2 = system(cmd_chmod.data());
-        if (rc2 != 0) {
-            printf("warning: chmod returned %d (ignored)\n", rc2);
+        var rc2 = run_command(cmd_chmod.to_view());
+        if (rc2.status != 0) {
+            unsafe { printf("warning: chmod returned %d (ignored)\n", rc2.status); }
         }
 
         // 3) chown everything to the unprivileged container user (UID 1000) so builds can write
@@ -417,9 +331,9 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         cmd_chown.append_view(std::string_view("chown -R 1000:1000 '"));
         cmd_chown.append_string(&esc);
         cmd_chown.append_view(std::string_view("' 2>/dev/null || true"));
-        var rc3 = system(cmd_chown.data());
-        if (rc3 != 0) {
-            printf("warning: chown returned %d (ignored)\n", rc3);
+        var rc3 = run_command(cmd_chown.to_view());
+        if (rc3.status != 0) {
+            unsafe { printf("warning: chown returned %d (ignored)\n", rc3.status); }
         }
     }
 
@@ -427,7 +341,7 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
     // We mount host_dir -> /work inside container and run "sh /work/run_compile.sh"
     var container_name = std::string()
     container_name.append_view(std::string_view("chemical-play-"))
-    container_name.append_view(&dir_name)
+    container_name.append_string(&dir_name)
 
     var image_name = std::string()
     image_name.append_view(std::string_view("chemicallang/chemical:"))
@@ -454,13 +368,13 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
         // keep final output path empty, as no file to read
     }
 
-    var read_res = fs::read_entire_file(finalOutPath.data())
+    var read_res = fs::read_to_string(path::Path.new(std::str.make_view(finalOutPath.to_view())))
     var out_file_content = std::string()
     if(finalOutPath.empty()) {
         out_file_content.append_string(&procRes.output)
     } else {
         if (read_res is std.Result.Err) {
-            var Err(err) = read_res else unreachable;
+            var Err(err) = read_res else unsafe { unreachable };
             var msg = err.message()
             // Could not read output — return whatever logs we have
             var res = DockerCompilationResult()
@@ -470,26 +384,26 @@ func compile_files_in_docker(settings : &CompileSettings, outputType : OutputTyp
             var error_msg = &mut res.error_msg;
             error_msg.append_expr(`couldn't read output file '${finalOutPath}' because ${msg}`)
             // cleanup
-            var rem_res = fs::remove_dir_all_recursive(host_dir.data())
+            var rem_res = fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
             if (rem_res is std.Result.Err) {
                 // print removal error but continue
-                var Err(err2) = rem_res else unreachable
+                var Err(err2) = rem_res else unsafe { unreachable }
                 var msg2 = err2.message()
-                printf("error removing directory at '%s' with message '%s'\n", host_dir.data(), msg2.data());
+                unsafe { printf("error removing directory at '%s' with message '%s'\n", host_dir.data(), msg2.data()); }
             }
             return res
         } else {
-            var Ok(value) = read_res else unreachable
-            out_file_content.append_view(std::string_view(value.data() as *char, value.size()))
+            var Ok(value) = read_res else unsafe { unreachable }
+            out_file_content.append_view(value.to_view())
         }
     }
 
     // cleanup host_dir
-    var rem_res2 = fs::remove_dir_all_recursive(host_dir.data())
+    var rem_res2 = fs::remove_dir_all(path::Path.new(std::str.make_view(host_dir.to_view())))
     if (rem_res2 is std.Result.Err) {
-        var Err(err) = rem_res2 else unreachable
+        var Err(err) = rem_res2 else unsafe { unreachable }
         var msg = err.message()
-        printf("error removing directory at '%s' with message '%s'\n", host_dir.data(), msg.data());
+        unsafe { printf("error removing directory at '%s' with message '%s'\n", host_dir.data(), msg.data()); }
     }
 
     // return success

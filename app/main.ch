@@ -11,206 +11,241 @@ public func main(argc : int, argv : **char) : int {
 
     var srv = server.Server(cfg);
 
-    var prod_logo = std::string_view("Logo.png")
-    var dev_logo = std::string_view("lang/compiled/playground/src/assets/Logo.png")
-    var which_logo = if(def.debug) dev_logo else prod_logo
-
-    var prod_favicon = std::string_view("Favicon.png")
-    var dev_favicon = std::string_view("lang/compiled/playground/src/assets/Favicon.png")
-    var which_favicon = if(def.debug) dev_favicon else prod_favicon
-
-    // checkout the logo
-    printf("logo path : %s\n", which_logo.data());
-
-    var main_page = HtmlPage()
-    MainPage(&mut main_page)
-    main_page.appendTitle("Chemical | Programming Language")
-    main_page.appendPngFavicon("Favicon.png")
-    var completeMainPage = main_page.toString();
-
-    var pgPage = HtmlPage()
-    PlaygroundPage(&mut pgPage)
-    pgPage.appendTitle("Playground | Chemical")
-    pgPage.appendPngFavicon("Favicon.png")
-    var completePgPage = pgPage.toString();
-
     // Register root handler
-    srv.router.add("GET", "/", (|&completeMainPage|(req,res) => {
-        res.set_header_view(std::string_view("Content-Type"), std::string_view("text/html; charset=utf-8"));
-        res.write_view(completeMainPage.to_view());
-    }));
+    srv.router.add("GET", "/", ||(req) => {
+        var main_page = HtmlPage()
+        MainPage(&mut main_page)
+        main_page.appendTitle("Chemical | Programming Language")
+        main_page.appendPngFavicon("Favicon.png")
+        var html = main_page.toString();
+        return http::response_html(200u, html.to_view())
+    });
 
     // HEAD request handler (used by Microsoft to check domain ownership)
-    srv.router.add("HEAD", "/", (req,res) => {
-        res.set_cors(std::string_view("*"));
+    srv.router.add("HEAD", "/", ||(req) => {
+        var res = http::Response()
+        res.set_header_view(std::string_view("Access-Control-Allow-Origin"), std::string_view("*"));
         res.status = 200u;
-        res.write_view(std::string_view());
+        return res
     })
 
-    // Register root handler
-    srv.router.add("GET", "/playground", (|&completePgPage|(req,res) => {
-        res.set_header_view(std::string_view("Content-Type"), std::string_view("text/html; charset=utf-8"));
-        res.write_view(completePgPage.to_view());
-    }));
+    // Register playground handler
+    srv.router.add("GET", "/playground", ||(req) => {
+        var pg_page = HtmlPage()
+        PlaygroundPage(&mut pg_page)
+        pg_page.appendTitle("Playground | Chemical")
+        pg_page.appendPngFavicon("Favicon.png")
+        var html = pg_page.toString();
+        return http::response_html(200u, html.to_view())
+    });
 
-    srv.router.add("GET", "/Favicon.png", |&which_favicon|(req, res) => {
-        if (!res.send_file(which_favicon, std::string_view("image/png"))) {
-            res.status = 404u;
-            res.set_header_view(std::string_view("Content-Type"), std::string_view("text/plain"));
-            res.write_string(std::string::make_no_len("Not Found\n"));
-        }
+    srv.router.add("GET", "/Favicon.png", ||(req) => {
+        return serve_asset(std::string_view("src/assets/Favicon.png"), std::string_view("Favicon.png"))
     })
 
-    srv.router.add("GET", "/Logo.png", |&which_logo|(req, res) => {
-        if (!res.send_file(which_logo, std::string_view("image/png"))) {
-            res.status = 404u;
-            res.set_header_view(std::string_view("Content-Type"), std::string_view("text/plain"));
-            res.write_string(std::string::make_no_len("Not Found\n"));
-        }
+    srv.router.add("GET", "/Logo.png", ||(req) => {
+        return serve_asset(std::string_view("src/assets/Logo.png"), std::string_view("Logo.png"))
     })
 
-    srv.router.add("GET", "/install.sh", (req, res) => {
-        res.status = 302u;
-        res.set_header_view(std::string_view("Location"), std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/download.sh"));
-        res.write_view(std::string_view("Redirecting to install script...\n"));
+    srv.router.add("GET", "/install.sh", ||(req) => {
+        return redirect_to(std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/download.sh"))
     })
 
-    srv.router.add("GET", "/install.ps1", (req, res) => {
-        res.status = 302u;
-        res.set_header_view(std::string_view("Location"), std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/download.ps1"));
-        res.write_view(std::string_view("Redirecting to install script...\n"));
+    srv.router.add("GET", "/install.ps1", ||(req) => {
+        return redirect_to(std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/download.ps1"))
     })
 
-    srv.router.add("GET", "/test.sh", (req, res) => {
-        res.status = 302u;
-        res.set_header_view(std::string_view("Location"), std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/run-tests.sh"));
-        res.write_view(std::string_view("Redirecting to test script...\n"));
+    srv.router.add("GET", "/test.sh", ||(req) => {
+        return redirect_to(std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/run-tests.sh"))
     })
 
-    srv.router.add("GET", "/test.ps1", (req, res) => {
-        res.status = 302u;
-        res.set_header_view(std::string_view("Location"), std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/run-tests.ps1"));
-        res.write_view(std::string_view("Redirecting to test script...\n"));
+    srv.router.add("GET", "/test.ps1", ||(req) => {
+        return redirect_to(std::string_view("https://raw.githubusercontent.com/chemicallang/chemical/main/scripts/run-tests.ps1"))
     })
 
-    srv.router.add("POST", "/submit", (req, res) => {
-        res.set_header_view(std::string_view("Content-Type"), std::string_view("application/json; charset=utf-8"));
-        var body_opt = req.body.read_to_string()
-        if(body_opt is std.Option.Some) {
-            var Some(value) = body_opt else unreachable
-            var parser = JsonParser(128, 4096)
-            var astHandler = ASTJsonHandler()
-            var result = parser.parse(value.data(), value.size(), &mut astHandler)
-            if(result.ok) {
-                if(astHandler.root is JsonValue.Object) {
-                    var Object(values) = astHandler.root else unreachable
-                    const outputType = values.get_ptr(std::string("outputType"))
-                    if(outputType != null && outputType is JsonValue.Number) {
-                        var Number(number_str) = *outputType else unreachable;
-                        var ot = OutputType.CTranslation
-                        if(number_str.equals_view(std::string_view("0"))) {
-                            ot = OutputType.RunOut
-                        } else if(number_str.equals_view(std::string_view("1"))) {
-                            ot = OutputType.LLVMIR
-                        } else if(number_str.equals_view(std::string_view("2"))) {
-                            ot = OutputType.CTranslation
-                        } else if(number_str.equals_view(std::string_view("3"))) {
-                            ot = OutputType.CompilerOutput
-                        } else if(number_str.equals_view(std::string_view("4"))) {
-                            ot = OutputType.AssemblyOutput
-                        } else {
-                            res.write_view("""{ "type" : "error", "message" : "unknown output type" }""")
-                            return;
-                        }
-                        // list of name and content pair of files
-                        var files = std::vector<std::pair<std::string, std::string>>()
-                        const filesPtr = values.get_ptr(std::string("files"))
-                        if(filesPtr != null && filesPtr is JsonValue.Array) {
-                            var Array(values2) = *filesPtr else unreachable
-                            while(!values2.empty()) {
-                                var obj = values2.take_last()
-                                if(obj is JsonValue.Object) {
-                                    var Object(entries) = obj else unreachable
-                                    const contentPtr = entries.get_ptr(std::string("content"))
-                                    if(contentPtr != null && contentPtr is JsonValue.String) {
-                                        const namePtr = entries.get_ptr(std::string("name"))
-                                        if(namePtr != null && namePtr is JsonValue.String) {
-                                            files.push(std::pair<std::string, std::string> {
-                                                first : namePtr.take_string(),
-                                                second : contentPtr.take_string()
-                                            })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if(files.empty()) {
-                            res.write_view("""{ "type" : "error", "message" : "no files given" }""")
-                            return;
-                        }
-
-
-                        // parse optional settings object
-                        var settings = CompileSettings();
-                        const settingsPtr = values.get_ptr(std::string("settings"));
-                        if (settingsPtr != null && settingsPtr is JsonValue.Object) {
-                            var Object(smap) = *settingsPtr else unreachable;
-                            const s_debug_ir = smap.get_ptr(std::string("debug_ir"));
-                            if (s_debug_ir != null && s_debug_ir is JsonValue.Bool) { var Bool(b) = *s_debug_ir else unreachable; settings.debug_ir = b; }
-                            const s_verbose = smap.get_ptr(std::string("verbose"));
-                            if (s_verbose != null && s_verbose is JsonValue.Bool) { var Bool(b) = *s_verbose else unreachable; settings.verbose = b; }
-                            const s_use_tcc = smap.get_ptr(std::string("use_tcc"));
-                            if (s_use_tcc != null && s_use_tcc is JsonValue.Bool) { var Bool(b) = *s_use_tcc else unreachable; settings.use_tcc = b; }
-                            const s_fno = smap.get_ptr(std::string("fno_unwind_tables"));
-                            if (s_fno != null && s_fno is JsonValue.Bool) { var Bool(b) = *s_fno else unreachable; settings.fno_unwind_tables = b; }
-                            const s_mode = smap.get_ptr(std::string("mode"));
-                            if (s_mode != null && s_mode is JsonValue.String) { settings.mode = s_mode.take_string(); }
-                            const s_lto = smap.get_ptr(std::string("lto"));
-                            if (s_lto != null && s_lto is JsonValue.Bool) { var Bool(b) = *s_lto else unreachable; settings.lto = b; }
-                            const s_bench = smap.get_ptr(std::string("benchmark"));
-                            if (s_bench != null && s_bench is JsonValue.Bool) { var Bool(b) = *s_bench else unreachable; settings.benchmark = b; }
-                            const s_bmfiles = smap.get_ptr(std::string("bm_files"));
-                            if (s_bmfiles != null && s_bmfiles is JsonValue.Bool) { var Bool(b) = *s_bmfiles else unreachable; settings.bm_files = b; }
-                            const s_bmmod = smap.get_ptr(std::string("bm_modules"));
-                            if (s_bmmod != null && s_bmmod is JsonValue.Bool) { var Bool(b) = *s_bmmod else unreachable; settings.bm_modules = b; }
-                            const s_version = smap.get_ptr(std::string("version"));
-                            if (s_version != null && s_version is JsonValue.String) {
-                                var String(v_str) = *s_version else unreachable;
-                                settings.version = version_from_hash(fnv1_hash_view(v_str.to_view()))
-                            }
-                        }
-
-                        var result2 = compile_files_in_docker(&settings, ot, &mut files)
-                        if(!result2.error_msg.empty()) {
-                            var err_json = std::string()
-                            err_json.append_view(std::string_view("""{ "type" : "error", "message" : """))
-                            json_escape_into(&mut err_json, result2.error_msg.data(), result2.error_msg.size())
-                            err_json.append_view(std::string_view(""" }"""))
-                            res.write_view(err_json.to_view())
-                            return;
-                        }
-
-                        // preparing the final view
-                        var final = std::string()
-                        final.append_view(std::string_view("{ \"type\" : \"output\", \"status\" : "))
-                        final.append_integer(result2.status)
-                        final.append_view(std::string_view(", \"output\" : "))
-                        json_escape_into(&mut final, result2.output.data(), result2.output.size())
-                        final.append_view(std::string_view(" }"))
-
-                        res.write_view(final.to_view())
-                        return;
-                    }
-                }
-            }
-        }
-        res.write_view("""{ "type" : "error", "message" : "couldn't parse json" }""")
+    srv.router.add("POST", "/submit", ||(req) => {
+        return handle_submit(req)
     })
 
     // Start serving (blocks)
     srv.serve();
 
-    printf("stopped serving\n")
+    unsafe { printf("stopped serving\n") }
 
     return 0;
+}
+
+func serve_asset(dev_path : std::string_view, prod_path : std::string_view) : http::Response {
+    var which = prod_path
+    if(def.debug) { which = dev_path }
+    var read = fs::read(path::Path.new(std::str.make_view(which)))
+    if (read is std.Result.Ok) {
+        var Ok(bytes) = read else unsafe { unreachable }
+        var res = http::response_bytes(200u, bytes.as_span())
+        res.set_header_view(std::string_view("Content-Type"), std::string_view("image/png"))
+        return res
+    }
+    return http::response_not_found()
+}
+
+func redirect_to(url : std::string_view) : http::Response {
+    var res = http::Response()
+    res.status = 302u;
+    res.set_header_view(std::string_view("Location"), &url);
+    res.body = http::ResponseBody.Text(std::string("Redirecting...\n"))
+    return res
+}
+
+// ---- helpers for reading fields out of a parsed JSON object ----
+
+func json_map_get_string(map : &std::ordered_map<std::string, JsonValue>, key : std::string_view) : std::string {
+    var k = std::string(key)
+    var found = map.get(&k)
+    if(found is std.Option.Some) {
+        var Some(val) = found else unsafe { unreachable }
+        if(val is JsonValue.String) {
+            var String(s) = val else unsafe { unreachable }
+            return s.copy()
+        }
+    }
+    return std::string()
+}
+
+func json_map_get_bool(map : &std::ordered_map<std::string, JsonValue>, key : std::string_view, def_value : bool) : bool {
+    var k = std::string(key)
+    var found = map.get(&k)
+    if(found is std.Option.Some) {
+        var Some(val) = found else unsafe { unreachable }
+        if(val is JsonValue.Bool) {
+            var Bool(b) = val else unsafe { unreachable }
+            return b
+        }
+    }
+    return def_value
+}
+
+func json_map_get_number(map : &std::ordered_map<std::string, JsonValue>, key : std::string_view) : std::Option<std::string> {
+    var k = std::string(key)
+    var found = map.get(&k)
+    if(found is std.Option.Some) {
+        var Some(val) = found else unsafe { unreachable }
+        if(val is JsonValue.Number) {
+            var Number(s) = val else unsafe { unreachable }
+            return std.Option.Some<std::string>(s.copy())
+        }
+    }
+    return std.Option.None<std::string>()
+}
+
+func handle_submit(req : http.Request) : http::Response {
+    var res = http::Response()
+    res.set_header_view(std::string_view("Content-Type"), std::string_view("application/json; charset=utf-8"));
+
+    var parsed = json::parse(req.body.text())
+    if(parsed is std.Result.Ok) {
+        var Ok(root) = parsed else unsafe { unreachable }
+        if(root is JsonValue.Object) {
+            var Object(values) = root else unsafe { unreachable }
+
+            // output type
+            var ot = OutputType.CTranslation
+            var ot_opt = json_map_get_number(&values, std::string_view("outputType"))
+            if(ot_opt is std.Option.Some) {
+                var Some(number_str) = ot_opt else unsafe { unreachable }
+                if(number_str.equals_view(std::string_view("0"))) {
+                    ot = OutputType.RunOut
+                } else if(number_str.equals_view(std::string_view("1"))) {
+                    ot = OutputType.LLVMIR
+                } else if(number_str.equals_view(std::string_view("2"))) {
+                    ot = OutputType.CTranslation
+                } else if(number_str.equals_view(std::string_view("3"))) {
+                    ot = OutputType.CompilerOutput
+                } else if(number_str.equals_view(std::string_view("4"))) {
+                    ot = OutputType.AssemblyOutput
+                } else {
+                    res.body = http::ResponseBody.Text(std::string("""{ "type" : "error", "message" : "unknown output type" }"""))
+                    return res;
+                }
+            }
+
+            // list of name and content pair of files
+            var files = std::vector<std::pair<std::string, std::string>>()
+            var files_key = std::string("files")
+            var files_val = values.get(&files_key)
+            if(files_val is std.Option.Some) {
+                var Some(files_json) = files_val else unsafe { unreachable }
+                if(files_json is JsonValue.Array) {
+                    var Array(values2) = files_json else unsafe { unreachable }
+                    var i = 0u
+                    while(i < values2.size()) {
+                        var item = values2.at_ref(i)
+                        if(item is JsonValue.Object) {
+                            var Object(entries) = item else unsafe { unreachable }
+                            var name = json_map_get_string(&entries, std::string_view("name"))
+                            var content = json_map_get_string(&entries, std::string_view("content"))
+                            if(!name.empty()) {
+                                files.push(std::pair<std::string, std::string> {
+                                    first : name,
+                                    second : content
+                                })
+                            }
+                        }
+                        i += 1u
+                    }
+                }
+            }
+            if(files.empty()) {
+                res.body = http::ResponseBody.Text(std::string("""{ "type" : "error", "message" : "no files given" }"""))
+                return res;
+            }
+
+            // parse optional settings object
+            var settings = CompileSettings();
+            var settings_key = std::string("settings")
+            var settings_val = values.get(&settings_key)
+            if(settings_val is std.Option.Some) {
+                var Some(settings_json) = settings_val else unsafe { unreachable }
+                if(settings_json is JsonValue.Object) {
+                    var Object(smap) = settings_json else unsafe { unreachable }
+                    settings.debug_ir = json_map_get_bool(&smap, std::string_view("debug_ir"), false)
+                    settings.verbose = json_map_get_bool(&smap, std::string_view("verbose"), false)
+                    settings.use_tcc = json_map_get_bool(&smap, std::string_view("use_tcc"), false)
+                    settings.fno_unwind_tables = json_map_get_bool(&smap, std::string_view("fno_unwind_tables"), false)
+                    settings.lto = json_map_get_bool(&smap, std::string_view("lto"), false)
+                    settings.benchmark = json_map_get_bool(&smap, std::string_view("benchmark"), false)
+                    settings.bm_files = json_map_get_bool(&smap, std::string_view("bm_files"), false)
+                    settings.bm_modules = json_map_get_bool(&smap, std::string_view("bm_modules"), false)
+                    var mode = json_map_get_string(&smap, std::string_view("mode"))
+                    if(!mode.empty()) { settings.mode = mode }
+                    var ver = json_map_get_string(&smap, std::string_view("version"))
+                    if(!ver.empty()) {
+                        settings.version = version_from_hash(fnv1_hash_view(ver.to_view()) as uint)
+                    }
+                }
+            }
+
+            var result2 = compile_files_in_docker(&settings, ot, &mut files)
+            if(!result2.error_msg.empty()) {
+                var err_json = std::string()
+                err_json.append_view(std::string_view("""{ "type" : "error", "message" : """))
+                json_escape_into(&mut err_json, std::str.make_string(&result2.error_msg))
+                err_json.append_view(std::string_view(""" }"""))
+                res.body = http::ResponseBody.Text(err_json)
+                return res;
+            }
+
+            // preparing the final view
+            var final = std::string()
+            final.append_view(std::string_view("{ \"type\" : \"output\", \"status\" : "))
+            final.append_integer(result2.status)
+            final.append_view(std::string_view(", \"output\" : "))
+            json_escape_into(&mut final, std::str.make_string(&result2.output))
+            final.append_view(std::string_view(" }"))
+
+            res.body = http::ResponseBody.Text(final)
+            return res;
+        }
+    }
+    res.body = http::ResponseBody.Text(std::string("""{ "type" : "error", "message" : "couldn't parse json" }"""))
+    return res
 }

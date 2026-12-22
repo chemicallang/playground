@@ -170,7 +170,7 @@ public func run_docker(container_name: &std.string, host_dir: &std.string, image
 public func run_docker_with_timeout(container_name: &std.string, host_dir: &std.string, image_name: &std.string) : ExecResult {
     // The process runner kills the child when the timeout elapses.
     var docker_cmd = docker_run_command(container_name, host_dir, image_name)
-    return run_command(docker_cmd.to_view(), 10 * 1000)
+    return run_command(docker_cmd.to_view(), 60 * 1000)
 }
 
 

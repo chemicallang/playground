@@ -493,10 +493,10 @@ submit_payload() {
 {
   "outputType": 0,
   "files": [
-    {"name": "main.ch", "content": "@extern\npublic func printf(format : *char, _ : any...)\npublic func main() : int {\n    printf(\"Hello World\");\n    return 0;\n}"},
-    {"name": "chemical.mod", "content": "application main\nsource \"main.ch\"\n"}
+    {"name": "main.ch", "content": "public func main(argc : int, argv : **char) : int {\n    unsafe { printf(\"Hello World\\n\") }\n    return 0;\n}"},
+    {"name": "chemical.mod", "content": "application main\nsource \"main.ch\"\nimport std\n"}
   ],
-  "settings": {"version": "68", "mode": "release", "use_tcc": true}
+  "settings": {"version": "68", "mode": "release", "use_tcc": false}
 }
 JSON
 }

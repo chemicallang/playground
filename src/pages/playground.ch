@@ -789,7 +789,7 @@ source "main.ch"
                     </select>
                   </div>
                   <label><span class="opt-name">verbose</span><input type="checkbox" id="opt-verbose"></label>
-                  <label><span class="opt-name">use-tcc &mdash; run translated c via tiny cc</span><input type="checkbox" id="opt-use-tcc" checked></label>
+                  <label><span class="opt-name">use-tcc &mdash; run translated c via tiny cc</span><input type="checkbox" id="opt-use-tcc"></label>
                   <label><span class="opt-name">debug-ir &mdash; produce debug version of ir</span><input type="checkbox" id="opt-debug-ir"></label>
                   <label><span class="opt-name">fno-unwind-tables &mdash; readable ir</span><input type="checkbox" id="opt-fno-unwind-tables"></label>
                   <label><span class="opt-name">lto &mdash; link time optimization</span><input type="checkbox" id="opt-lto"></label>

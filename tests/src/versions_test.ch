@@ -10,13 +10,13 @@ public func test_supported_versions_count(env : &mut TestEnv) {
 
 @test
 public func test_default_is_newest(env : &mut TestEnv) {
-    if (V_DEFAULT != V_67) { env.error("default version must be the newest (V_67)") }
+    if (V_DEFAULT != V_68) { env.error("default version must be the newest (V_68)") }
 }
 
 @test
 public func test_versions_descending(env : &mut TestEnv) {
-    if (!(V_67 > V_66 && V_66 > V_65)) { env.error("supported versions must be strictly descending") }
-    if (SUPPORTED_VERSIONS[0] != V_67 || SUPPORTED_VERSIONS[1] != V_66 || SUPPORTED_VERSIONS[2] != V_65) {
+    if (!(V_68 > V_67 && V_67 > V_66)) { env.error("supported versions must be strictly descending") }
+    if (SUPPORTED_VERSIONS[0] != V_68 || SUPPORTED_VERSIONS[1] != V_67 || SUPPORTED_VERSIONS[2] != V_66) {
         env.error("SUPPORTED_VERSIONS must list versions newest-first")
     }
 }
@@ -24,9 +24,9 @@ public func test_versions_descending(env : &mut TestEnv) {
 @test
 public func test_version_from_hash_roundtrip(env : &mut TestEnv) {
     // the hashes are computed from the same strings the compiler switches on
+    if (version_from_hash(version_hash(std::string_view("68"))) != V_68) { env.error("hash of 68 must map back to V_68") }
     if (version_from_hash(version_hash(std::string_view("67"))) != V_67) { env.error("hash of 67 must map back to V_67") }
     if (version_from_hash(version_hash(std::string_view("66"))) != V_66) { env.error("hash of 66 must map back to V_66") }
-    if (version_from_hash(version_hash(std::string_view("65"))) != V_65) { env.error("hash of 65 must map back to V_65") }
 }
 
 @test
@@ -37,28 +37,28 @@ public func test_version_from_hash_unknown_falls_back_to_default(env : &mut Test
 
 @test
 public func test_docker_tag_suffix(env : &mut TestEnv) {
+    var tag68 = docker_tag_suffix(V_68)
+    if (!tag68.equals(std::string_view("v0.6.8-ubuntu"))) { env.error("wrong tag for V_68") }
     var tag67 = docker_tag_suffix(V_67)
     if (!tag67.equals(std::string_view("v0.6.7-ubuntu"))) { env.error("wrong tag for V_67") }
     var tag66 = docker_tag_suffix(V_66)
     if (!tag66.equals(std::string_view("v0.6.6-ubuntu"))) { env.error("wrong tag for V_66") }
-    var tag65 = docker_tag_suffix(V_65)
-    if (!tag65.equals(std::string_view("v0.6.5-ubuntu"))) { env.error("wrong tag for V_65") }
 }
 
 @test
 public func test_docker_tag_suffix_fallback(env : &mut TestEnv) {
     var tag = docker_tag_suffix(1)
-    if (!tag.equals(std::string_view("v0.6.5-ubuntu"))) { env.error("unknown version must fall back to oldest tag") }
+    if (!tag.equals(std::string_view("v0.6.6-ubuntu"))) { env.error("unknown version must fall back to oldest tag") }
 }
 
 @test
 public func test_version_label(env : &mut TestEnv) {
+    var l68 = version_label(V_68)
+    if (!l68.equals(std::string_view("v0.6.8"))) { env.error("wrong label for V_68") }
     var l67 = version_label(V_67)
     if (!l67.equals(std::string_view("v0.6.7"))) { env.error("wrong label for V_67") }
     var l66 = version_label(V_66)
     if (!l66.equals(std::string_view("v0.6.6"))) { env.error("wrong label for V_66") }
-    var l65 = version_label(V_65)
-    if (!l65.equals(std::string_view("v0.6.5"))) { env.error("wrong label for V_65") }
 }
 
 @test
@@ -66,9 +66,9 @@ public func test_version_options_html(env : &mut TestEnv) {
     var html = version_options_html()
     var view = html.to_view()
     // every supported version appears once as an <option>
-    if (view.find_or_npos(std::string_view("<option value=\"67\" selected>")) == std::NPOS) { env.error("default version must be selected in options html") }
+    if (view.find_or_npos(std::string_view("<option value=\"68\" selected>")) == std::NPOS) { env.error("default version must be selected in options html") }
+    if (view.find_or_npos(std::string_view("<option value=\"67\">")) == std::NPOS) { env.error("V_67 option missing") }
     if (view.find_or_npos(std::string_view("<option value=\"66\">")) == std::NPOS) { env.error("V_66 option missing") }
-    if (view.find_or_npos(std::string_view("<option value=\"65\">")) == std::NPOS) { env.error("V_65 option missing") }
     if (view.find_or_npos(std::string_view("</option>")) == std::NPOS) { env.error("options html missing closing tags") }
 }
 

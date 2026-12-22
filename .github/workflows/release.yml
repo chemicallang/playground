@@ -51,7 +51,7 @@ jobs:
       - name: Setup Chemical
         uses: chemicallang/install@v1.1
         with:
-          version: 'latest'
+          version: 'v0.6.8'
           variant: ${{ matrix.variant }}
 
       - name: Build project

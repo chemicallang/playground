@@ -496,7 +496,7 @@ submit_payload() {
     {"name": "main.ch", "content": "@extern\npublic func printf(format : *char, _ : any...)\npublic func main() : int {\n    printf(\"Hello World\");\n    return 0;\n}"},
     {"name": "chemical.mod", "content": "application main\nsource \"main.ch\"\n"}
   ],
-  "settings": {"version": "67", "mode": "release", "use_tcc": true}
+  "settings": {"version": "68", "mode": "release", "use_tcc": true}
 }
 JSON
 }
@@ -725,7 +725,7 @@ fi
 
 if [ -z "$IMAGE_TAGS" ]; then
     IMAGE_TAGS="$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+-ubuntu' "$SCRIPT_DIR/../src/versions.ch" 2>/dev/null | sort -u | paste -sd ' ' - || true)"
-    [ -n "$IMAGE_TAGS" ] || IMAGE_TAGS="v0.6.7-ubuntu v0.6.6-ubuntu v0.6.5-ubuntu"
+    [ -n "$IMAGE_TAGS" ] || IMAGE_TAGS="v0.6.8-ubuntu v0.6.7-ubuntu v0.6.6-ubuntu"
 fi
 
 choose_tls_mode

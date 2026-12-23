@@ -1,0 +1,162 @@
+name: Port 25 Probe (temporary)
+
+# One-off probe: can this VPS send and receive mail on port 25?
+# Tests outbound SMTP, inbound reachability (with a temporary listener),
+# firewall state, reverse DNS and DNSBL listing. Delete after use.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Prepare SSH material
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/ssh/deploy_key" "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/port25_client.py" <<'PY'
+          import socket, sys, time
+          host, port = sys.argv[1], int(sys.argv[2])
+          t0 = time.time()
+          try:
+              s = socket.create_connection((host, port), timeout=8)
+              s.settimeout(5)
+              try:
+                  data = s.recv(200).decode('latin1').strip()
+              except Exception:
+                  data = '(connected, no data)'
+              print(f"{host}:{port} -> OPEN   {int((time.time()-t0)*1000)} ms  data={data!r}")
+              s.close()
+          except Exception as e:
+              print(f"{host}:{port} -> {type(e).__name__} after {int((time.time()-t0)*1000)} ms: {e}")
+          PY
+          cat > "$RUNNER_TEMP/port25_listener.py" <<'PY'
+          import socket, sys
+          port = int(sys.argv[1])
+          s = socket.socket()
+          s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+          s.bind(("0.0.0.0", port))
+          s.listen(1)
+          print(f"LISTENING on 0.0.0.0:{port}", flush=True)
+          c, a = s.accept()
+          print(f"CONNECTION from {a}", flush=True)
+          c.sendall(b"220 probe ESMTP\r\n")
+          c.close()
+          PY
+
+      - name: Probe port 25 on the VPS
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY_FILE: ${{ runner.temp }}/ssh/deploy_key
+          DEPLOY_KNOWN_HOSTS_FILE: ${{ runner.temp }}/ssh/known_hosts
+          CLIENT: ${{ runner.temp }}/port25_client.py
+          LISTENER: ${{ runner.temp }}/port25_listener.py
+        run: |
+          set -uo pipefail
+          : "${DEPLOY_USER:=deploy}"
+          : "${DEPLOY_PORT:=22}"
+          REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          SSH=(ssh -i "$DEPLOY_SSH_KEY_FILE"
+               -o IdentitiesOnly=yes -o BatchMode=yes
+               -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE"
+               -o StrictHostKeyChecking=yes -o ConnectTimeout=15
+               -p "$DEPLOY_PORT")
+
+          echo "########## INBOUND: baseline (nothing should be listening yet) ##########"
+          python3 "$CLIENT" "$DEPLOY_HOST" 25
+
+          for port in 25 587 465; do
+            echo
+            echo "########## INBOUND: temporary listener on :$port ##########"
+            "${SSH[@]}" "$REMOTE" "sudo -n timeout 40 python3 -u - $port" < "$LISTENER" &
+            listener_pid=$!
+            sleep 3
+            python3 "$CLIENT" "$DEPLOY_HOST" "$port"
+            wait "$listener_pid" 2>/dev/null || true
+          done
+
+          echo
+          echo "########## REMOTE CHECKS ##########"
+          "${SSH[@]}" "$REMOTE" 'bash -s' <<'REMOTE'
+          set -u
+          echo "===== HOST ====="
+          hostname
+          uname -srm
+          public_ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || echo unknown)"
+          echo "public_ip: $public_ip"
+
+          echo
+          echo "===== LISTENING SOCKETS ====="
+          sudo -n ss -lntup 2>/dev/null | head -40
+
+          echo
+          echo "===== FIREWALL ====="
+          echo "--- ufw ---"
+          sudo -n ufw status verbose 2>&1 | head -20
+          echo "--- nftables ---"
+          sudo -n nft list ruleset 2>&1 | head -50
+          echo "--- iptables ---"
+          sudo -n iptables -S 2>&1 | head -30
+
+          echo
+          echo "===== DNS / RDNS ====="
+          if [ "$public_ip" != unknown ]; then
+            echo "PTR: $(dig +short -x "$public_ip" 2>&1 | tr '\n' ' ')"
+          fi
+          echo "resolver: $(grep -m1 '^nameserver' /etc/resolv.conf 2>/dev/null || echo -)"
+
+          echo
+          echo "===== MAIL PACKAGES ====="
+          dpkg -l 2>/dev/null | awk '/^ii/ && $2 ~ /(postfix|exim|sendmail|dovecot|opendkim|spamassassin)/ {print $2, $3}' | head -20
+          echo "(end)"
+
+          echo
+          echo "===== OUTBOUND SMTP PROBES ====="
+          probe() {
+            python3 - "$1" "$2" <<'PY'
+          import socket, sys, time
+          host, port = sys.argv[1], int(sys.argv[2])
+          t0 = time.time()
+          try:
+              s = socket.create_connection((host, port), timeout=8)
+              s.settimeout(5)
+              try:
+                  banner = s.recv(200).decode('latin1').replace('\r', ' ').replace('\n', ' ').strip()
+              except Exception as e:
+                  banner = f'(no banner: {type(e).__name__})'
+              print(f"{host}:{port} -> OPEN   {int((time.time()-t0)*1000)} ms  banner={banner!r}")
+              s.close()
+          except Exception as e:
+              print(f"{host}:{port} -> FAIL   {int((time.time()-t0)*1000)} ms  {type(e).__name__}: {e}")
+          PY
+          }
+          probe gmail-smtp-in.l.google.com 25
+          probe alt1.aspmx.l.google.com 25
+          probe mx1.mail.yahoo.com 25
+          probe smtp.gmail.com 587
+          probe smtp.gmail.com 465
+          probe portquiz.net 25
+
+          echo
+          echo "===== IP REPUTATION (DNSBL) ====="
+          if [ "$public_ip" != unknown ]; then
+            rev="$(echo "$public_ip" | awk -F. '{print $4"."$3"."$2"."$1}')"
+            for bl in zen.spamhaus.org b.barracudacentral.org bl.spamcop.net; do
+              r="$(dig +short "$rev.$bl" 2>/dev/null | tr '\n' ' ')"
+              echo "$bl: ${r:-not listed}"
+            done
+          fi
+          REMOTE

@@ -44,6 +44,10 @@ jobs:
           set -euo pipefail
           # Supported compiler versions, e.g. v0.6.8 -> keep v0.6.8-ubuntu and v0.6.8-tcc-ubuntu
           KEEP="$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+-ubuntu' src/versions.ch | sort -u | tr '\n' ' ')"
+          if [ -z "${KEEP// /}" ]; then
+            echo "could not read supported versions from src/versions.ch" >&2
+            exit 1
+          fi
           for tag in $KEEP; do
             KEEP="$KEEP ${tag%-ubuntu}-tcc-ubuntu"
           done

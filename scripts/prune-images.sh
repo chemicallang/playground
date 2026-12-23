@@ -18,6 +18,11 @@ KEEP="${KEEP:-}"
 DRY_RUN="${DRY_RUN:-false}"
 PRUNE_DANGLING="${PRUNE_DANGLING:-true}"
 
+if [ -z "${KEEP// /}" ] && [ "$DRY_RUN" != "true" ]; then
+    echo "refusing to prune: KEEP is empty (would remove every image)" >&2
+    exit 1
+fi
+
 human_bytes() {
     awk -v b="${1:-0}" 'BEGIN{split("B KiB MiB GiB TiB",u," ");i=1;while(b>=1024&&i<5){b/=1024;i++};printf "%.1f %s",b,u[i]}'
 }

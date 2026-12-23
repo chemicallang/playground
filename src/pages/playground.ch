@@ -224,13 +224,14 @@ func PlaygroundPage(page : &mut HtmlPage) {
 @{ append_tab_set(page, std::string_view("docsmithTabs"), getDocsmithSet()) }
         @{page_append_script(page, """
 
-            window.mostBasicTabs = create_tabs_from_comp_set(`@extern
-public func printf(format : *char, _ : any...)
+            window.mostBasicTabs = create_tabs_from_comp_set(`using namespace std;
+
 public func main() : int {
-    printf("Hello World");
-    return 0;
+    println("Hello World")
+    return 0
 }`, `application main
 source "main.ch"
+import std
 `)
 
             // 0 -> output, 1 -> llvm ir, 2 -> c translation, 4 -> compiler output
@@ -754,7 +755,7 @@ source "main.ch"
                   <div class="opt-row">
                     <span class="opt-name">compiler version</span>
                     <select id="opt-version">
-{version_options_html()}
+@(version_options_html())
                     </select>
                   </div>
                   <div class="opt-row">
@@ -793,14 +794,34 @@ func cstr_view(value : *char) : std::string_view {
     return unsafe(std::string_view.make_no_len(value))
 }
 
+// Escape text so it can be embedded verbatim in a JS template literal.
+// Backslashes, backticks and `${` all have meaning inside a template.
+func js_template_escape(out : &mut std::string, value : std::string_view) {
+    var i : size_t = 0
+    while(i < value.size()) {
+        var c = value.at(i)
+        if(c == '\\') {
+            out.append_view(std::string_view("\\\\"))
+        } else if(c == '`') {
+            out.append_view(std::string_view("\\`"))
+        } else if(c == '$' && i + 1 < value.size() && value.at(i + 1) == '{') {
+            out.append_view(std::string_view("\\${"))
+            i += 1
+        } else {
+            out.append(c)
+        }
+        i += 1
+    }
+}
+
 func append_tab_set(page : &mut HtmlPage, name : std::string_view, set : CompilationSet) {
     var js = std::string()
     js.append_view(std::string_view("window."))
     js.append_view(&name)
     js.append_view(std::string_view(" = create_tabs_from_comp_set(`"))
-    js.append_view(cstr_view(set.main))
+    js_template_escape(&mut js, cstr_view(set.main))
     js.append_view(std::string_view("`, `"))
-    js.append_view(cstr_view(set.mod))
+    js_template_escape(&mut js, cstr_view(set.mod))
     js.append_view(std::string_view("`)\n"))
     page_append_script(page, js)
 }

@@ -1,0 +1,101 @@
+name: Prune Docker Images
+
+# Removes old Chemical runtime images from the playground host and prints
+# before/after disk and Docker stats. Images for the supported compiler
+# versions (src/versions.ch) and images used by running containers are kept.
+#
+# Trigger it manually. Leave "dry_run" unchecked to actually remove images.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report what would be removed'
+        type: boolean
+        default: false
+      keep_extra:
+        description: 'Extra image references to keep (space separated, e.g. "v0.6.8-tcc-ubuntu")'
+        required: false
+        default: ''
+      prune_dangling:
+        description: 'Also prune dangling images'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-production
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compute image references to keep
+        env:
+          KEEP_EXTRA: ${{ github.event.inputs.keep_extra }}
+        run: |
+          set -euo pipefail
+          # Supported compiler versions, e.g. v0.6.8 -> keep v0.6.8-ubuntu and v0.6.8-tcc-ubuntu
+          KEEP="$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+-ubuntu' src/versions.ch | sort -u | tr '\n' ' ')"
+          for tag in $KEEP; do
+            KEEP="$KEEP ${tag%-ubuntu}-tcc-ubuntu"
+          done
+          KEEP="$KEEP ${KEEP_EXTRA:-}"
+          # Only allow characters that are safe to pass through the remote shell.
+          if ! printf '%s' "$KEEP" | grep -qE '^[A-Za-z0-9._/:- ]*$'; then
+            echo "keep_extra contains unsupported characters" >&2
+            exit 1
+          fi
+          echo "Keeping: $KEEP"
+          echo "KEEP=$KEEP" >> "$GITHUB_ENV"
+
+      - name: Prepare SSH material
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_SSH_KEY:-}" ]; then
+            echo "DEPLOY_SSH_KEY secret is missing" >&2
+            exit 1
+          fi
+          if [ -z "${DEPLOY_KNOWN_HOSTS:-}" ]; then
+            echo "DEPLOY_KNOWN_HOSTS secret is missing" >&2
+            exit 1
+          fi
+          install -m 700 -d "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/ssh/deploy_key" "$RUNNER_TEMP/ssh/known_hosts"
+
+      - name: Prune images on the playground host
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY_FILE: ${{ runner.temp }}/ssh/deploy_key
+          DEPLOY_KNOWN_HOSTS_FILE: ${{ runner.temp }}/ssh/known_hosts
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          PRUNE_DANGLING: ${{ github.event.inputs.prune_dangling }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_USER:=deploy}"
+          : "${DEPLOY_PORT:=22}"
+          REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh -i "$DEPLOY_SSH_KEY_FILE" \
+              -o IdentitiesOnly=yes \
+              -o BatchMode=yes \
+              -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 \
+              -p "$DEPLOY_PORT" \
+              "$REMOTE" \
+              "KEEP='$KEEP' DRY_RUN='$DRY_RUN' PRUNE_DANGLING='$PRUNE_DANGLING' bash -s" \
+              < scripts/prune-images.sh

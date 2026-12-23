@@ -115,3 +115,63 @@ public func test_playground_compilation_sets_examples(env : &mut TestEnv) {
     var langs = getEmbeddedLangsCompSet()
     if (langs.main == null) { env.error("embedded langs example set must carry main source") }
 }
+
+func render_blog_index_page() : std::string {
+    var page = HtmlPage()
+    BlogIndexPage(&mut page)
+    page.appendTitle("Blog | Chemical")
+    return page.toString()
+}
+
+func render_blog_post_page() : std::string {
+    var page = HtmlPage()
+    BlogPostPage(&mut page)
+    page.appendTitle("Your compiler is the template engine | Chemical")
+    return page.toString()
+}
+
+@test
+public func test_blog_index_lists_the_post(env : &mut TestEnv) {
+    var html = render_blog_index_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("href=\"/blog/compiler-is-the-template-engine\"")) == std::NPOS) { env.error("blog index is missing the post card link") }
+    if (view.find_or_npos(std::string_view("Your compiler is the template engine")) == std::NPOS) { env.error("blog index is missing the post title") }
+}
+
+@test
+public func test_blog_post_renders_markdown(env : &mut TestEnv) {
+    var html = render_blog_post_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("<p class=\"md-p\">")) == std::NPOS) { env.error("post body is not rendered markdown") }
+    if (view.find_or_npos(std::string_view("<pre class=\"md-pre\">")) == std::NPOS) { env.error("post is missing a fenced code block") }
+    if (view.find_or_npos(std::string_view("<h2 class=\"md-hg md-h2\">")) == std::NPOS) { env.error("post is missing markdown headings") }
+    // late content proves the #md block was not truncated early
+    if (view.find_or_npos(std::string_view("Why this makes life easier")) == std::NPOS) { env.error("post body looks truncated (late section missing)") }
+    if (view.find_or_npos(std::string_view("#endmd")) != std::NPOS) { env.error("raw #endmd leaked into the rendered post") }
+}
+
+@test
+public func test_blog_post_escapes_sample_markup(env : &mut TestEnv) {
+    // code samples must be escaped inside <pre>, not injected as live markup
+    var html = render_blog_post_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("<section class=\"card\">")) != std::NPOS) { env.error("sample markup leaked into the page unescaped") }
+    if (view.find_or_npos(std::string_view("&lt;section")) == std::NPOS) { env.error("escaped sample markup missing") }
+}
+
+@test
+public func test_playground_examples_are_safe(env : &mut TestEnv) {
+    // every embedded playground example must avoid `unsafe`
+    var sets : [17]CompilationSet = [
+        getStrListMapCompSet(), getExprStrCompSet(), getEmbeddedLangsCompSet(),
+        getComponentsCompSet(), getFileopsSet(), getTimetellerSet(), getJsnSet(),
+        getUuidgenSet(), getHashpassSet(), getFetchrSet(), getEnvbeeSet(),
+        getRunprocSet(), getPathwaysSet(), getDigestSet(), getShrinkitSet(),
+        getHexitSet(), getDocsmithSet()
+    ]
+    for(var i = 0u; i < 17u; i++) {
+        if (sets[i].main == null) { env.error("example set has a null main source"); continue; }
+        var sv = unsafe(std::string_view(sets[i].main, strlen(sets[i].main)))
+        if (sv.find_or_npos(std::string_view("unsafe")) != std::NPOS) { env.error("example contains unsafe") }
+    }
+}

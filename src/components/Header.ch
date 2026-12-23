@@ -6,6 +6,7 @@ func Header(page : &mut HtmlPage) {
             <a href="/" class="logo"><img src="/Logo.png" alt="Chemical logo"/><span>Chemical</span></a>
             <nav class="nav-links">
               <a href="https://docs.chemicallang.com" target="_blank" class="nav-link">Docs</a>
+              <a href="/blog" class="nav-link">Blog</a>
               <a href="https://github.com/chemicallang/chemical" target="_blank" class="nav-link">GitHub</a>
               <a href="https://chemicallang.github.io/components" target="_blank" class="nav-link">Components</a>
               <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">

@@ -15,16 +15,38 @@ public func main(argc : int, argv : **char) : int {
     var main_page = HtmlPage()
     MainPage(&mut main_page)
     main_page.appendTitle("Chemical | Programming Language")
-    main_page.appendPngFavicon("Favicon.png")
+    main_page.appendPngFavicon("/Favicon.png")
     main_page.set_minify(true)
     var home_html = std::arc(main_page.toString())
 
     var pg_page = HtmlPage()
     PlaygroundPage(&mut pg_page)
     pg_page.appendTitle("Playground | Chemical")
-    pg_page.appendPngFavicon("Favicon.png")
+    pg_page.appendPngFavicon("/Favicon.png")
     pg_page.set_minify(true)
     var playground_html = std::arc(pg_page.toString())
+
+    var blog_page = HtmlPage()
+    BlogIndexPage(&mut blog_page)
+    var blog_head = PageHead()
+    blog_head.title = "Blog | Chemical"
+    blog_head.description = "Notes on the Chemical language, the compiler, and the things it can do."
+    blog_head.canonical = "https://chemicallang.com/blog"
+    blog_page.set_head(&blog_head)
+    blog_page.appendPngFavicon("/Favicon.png")
+    blog_page.set_minify(true)
+    var blog_html = std::arc(blog_page.toString())
+
+    var post_page = HtmlPage()
+    BlogPostPage(&mut post_page)
+    var post_head = PageHead()
+    post_head.title = "Your compiler is the template engine | Chemical"
+    post_head.description = "How HTML, CSS and Markdown became compiler macros in Chemical."
+    post_head.canonical = "https://chemicallang.com/blog/compiler-is-the-template-engine"
+    post_page.set_head(&post_head)
+    post_page.appendPngFavicon("/Favicon.png")
+    post_page.set_minify(true)
+    var post_html = std::arc(post_page.toString())
 
     // Register root handler
     srv.router.add("GET", "/", |home_html|(req) => {
@@ -44,6 +66,18 @@ public func main(argc : int, argv : **char) : int {
     // Register playground handler
     srv.router.add("GET", "/playground", |playground_html|(req) => {
         var res = http::response_html(200u, playground_html.get().to_view())
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
+        return res
+    });
+
+    srv.router.add("GET", "/blog", |blog_html|(req) => {
+        var res = http::response_html(200u, blog_html.get().to_view())
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
+        return res
+    });
+
+    srv.router.add("GET", "/blog/compiler-is-the-template-engine", |post_html|(req) => {
+        var res = http::response_html(200u, post_html.get().to_view())
         res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
         return res
     });

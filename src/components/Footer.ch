@@ -11,6 +11,7 @@ func Footer(page : &mut HtmlPage) {
                 <h4>Learn</h4>
                 <a href="https://docs.chemicallang.com" target="_blank">Documentation</a>
                 <a href="https://api.chemicallang.com" target="_blank">API Reference</a>
+                <a href="/blog">Blog</a>
                 <a href="/playground">Playground</a>
               </div>
               <div class="footer-col">

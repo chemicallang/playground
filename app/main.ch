@@ -48,6 +48,17 @@ public func main(argc : int, argv : **char) : int {
     post_page.set_minify(true)
     var post_html = std::arc(post_page.toString())
 
+    var memory_post_page = HtmlPage()
+    BlogMemorySafetyWithoutARuntimePage(&mut memory_post_page)
+    var memory_post_head = PageHead()
+    memory_post_head.title = "Memory Safety Without a Runtime | Chemical"
+    memory_post_head.description = "How Chemical rejects dangling pointers, dead-stack escapes and overlapping worker captures at compile time, without a garbage collector or hidden safety runtime."
+    memory_post_head.canonical = "https://chemicallang.com/blog/memory-safety-without-a-runtime"
+    memory_post_page.set_head(&memory_post_head)
+    memory_post_page.appendPngFavicon("/Favicon.png")
+    memory_post_page.set_minify(true)
+    var memory_post_html = std::arc(memory_post_page.toString())
+
     // Register root handler
     srv.router.add("GET", "/", |home_html|(req) => {
         var res = http::response_html(200u, home_html.get().to_view())
@@ -78,6 +89,12 @@ public func main(argc : int, argv : **char) : int {
 
     srv.router.add("GET", "/blog/compiler-is-the-template-engine", |post_html|(req) => {
         var res = http::response_html(200u, post_html.get().to_view())
+        res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
+        return res
+    });
+
+    srv.router.add("GET", "/blog/memory-safety-without-a-runtime", |memory_post_html|(req) => {
+        var res = http::response_html(200u, memory_post_html.get().to_view())
         res.set_header_view(std::string_view("Cache-Control"), std::string_view("public, max-age=60"))
         return res
     });

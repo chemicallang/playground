@@ -159,6 +159,49 @@ public func test_blog_post_escapes_sample_markup(env : &mut TestEnv) {
     if (view.find_or_npos(std::string_view("&lt;section")) == std::NPOS) { env.error("escaped sample markup missing") }
 }
 
+func render_blog_memory_post_page() : std::string {
+    var page = HtmlPage()
+    BlogMemorySafetyWithoutARuntimePage(&mut page)
+    page.appendTitle("Memory Safety Without a Runtime | Chemical")
+    return page.toString()
+}
+
+@test
+public func test_blog_index_lists_memory_safety_post(env : &mut TestEnv) {
+    var html = render_blog_index_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("href=\"/blog/memory-safety-without-a-runtime\"")) == std::NPOS) { env.error("blog index is missing the memory safety post card link") }
+    if (view.find_or_npos(std::string_view("Memory Safety Without a Runtime")) == std::NPOS) { env.error("blog index is missing the memory safety post title") }
+    if (view.find_or_npos(std::string_view("2026-12-30")) == std::NPOS) { env.error("blog index is missing the memory safety post date") }
+    if (view.find_or_npos(std::string_view("memory safety")) == std::NPOS) { env.error("blog index is missing the memory safety tag") }
+    if (view.find_or_npos(std::string_view("How Chemical rejects dangling pointers, dead-stack escapes and overlapping worker captures at compile time, without a garbage collector or hidden safety runtime.")) == std::NPOS) { env.error("blog index is missing the memory safety post summary") }
+}
+
+@test
+public func test_blog_memory_post_renders_markdown(env : &mut TestEnv) {
+    var html = render_blog_memory_post_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("<p class=\"md-p\">")) == std::NPOS) { env.error("memory post body is not rendered markdown") }
+    if (view.find_or_npos(std::string_view("<pre class=\"md-pre\">")) == std::NPOS) { env.error("memory post is missing a fenced code block") }
+    if (view.find_or_npos(std::string_view("language-chemical")) == std::NPOS) { env.error("memory post is missing a chemical code fence") }
+    if (view.find_or_npos(std::string_view("language-text")) == std::NPOS) { env.error("memory post is missing a text code fence") }
+    if (view.find_or_npos(std::string_view("<h2 class=\"md-hg md-h2\">")) == std::NPOS) { env.error("memory post is missing markdown headings") }
+    // late content proves the #md block was not truncated early
+    if (view.find_or_npos(std::string_view("What this does and does not mean")) == std::NPOS) { env.error("memory post body looks truncated (late section missing)") }
+    if (view.find_or_npos(std::string_view("No new release has shipped with them yet.")) == std::NPOS) { env.error("memory post late honesty note missing") }
+    if (view.find_or_npos(std::string_view("#endmd")) != std::NPOS) { env.error("raw markdown terminator leaked into the rendered memory post") }
+}
+
+@test
+public func test_blog_memory_post_escapes_sample_markup(env : &mut TestEnv) {
+    // code samples must be escaped inside <pre>, not injected as live markup
+    var html = render_blog_memory_post_page()
+    var view = html.to_view()
+    if (view.find_or_npos(std::string_view("*slot = &amp;mut x")) == std::NPOS) { env.error("escaped sample markup missing") }
+    if (view.find_or_npos(std::string_view("&lt;int&gt;")) == std::NPOS) { env.error("escaped generic type markup missing") }
+    if (view.find_or_npos(std::string_view("<int>")) != std::NPOS) { env.error("generic type markup leaked unescaped") }
+}
+
 @test
 public func test_playground_examples_are_safe(env : &mut TestEnv) {
     // every embedded playground example must avoid `unsafe`

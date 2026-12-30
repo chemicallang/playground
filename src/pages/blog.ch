@@ -123,6 +123,111 @@ You can try Chemical from your browser, with nothing to install: [open the playg
     return page.toStringHtmlOnly()
 }
 
+func blog_post_body_memory_safety_without_a_runtime() : std::string {
+    var page = HtmlPage()
+    #md
+Most memory-safety bugs do not look dangerous when you write them. A pointer to a string that was reallocated, a reference to a local that died when its function returned, two threads writing the same value: each line looks ordinary, compiles cleanly, and fails later, somewhere else.
+
+Garbage collectors remove a class of these bugs, at the cost of a runtime that traces and pauses your program. Chemical takes a different route. It is a native systems language with ownership and borrow checking in the compiler. It compiles to C and native code, has no garbage collector today and no hidden memory-safety runtime. The checks happen before the program runs.
+
+That only works if the compiler actually catches the dangerous shapes. A borrow checker that accepts a dangling reference is worse than none, because it tells you the code is safe. Recent work on `main` closed several soundness gaps: programs the previous compiler accepted are now rejected, on both the TinyCC and LLVM backends. At the same time, precision work keeps ordinary safe patterns compiling.
+
+## Bugs that used to compile
+
+Here is a small program that used to pass. It takes a view of a `string`, mutates the owner, then reads the view:
+
+```text
+using std::string
+
+struct W {
+    var v : std::string_view
+}
+
+public func main() : int {
+    var s = string("hello")
+    var w = W { v : s.to_view() }
+    s.append('x')
+    return w.v.size() as int
+}
+```
+
+A `string_view` is only a pointer and a length. If appending reallocates the buffer, `w.v` points at freed memory. Chemical now rejects this with `SAFE-BORROW-001`: the mutable borrow of `s` conflicts with the live borrow held inside the struct field. The same rule covers arrays of views and `mut_span` fields.
+
+The next one is a classic dead-frame escape:
+
+```text
+func leak(slot : &mut &mut int) {
+    var x : int = 1
+    *slot = &mut x
+}
+```
+
+`x` lives in `leak`'s frame. Storing `&mut x` through `slot` hands the caller a reference that dangles the moment `leak` returns. The compiler now rejects it with `SAFE-LIFE-001` ("storing a reference to a local into caller storage escapes its lifetime").
+
+References chosen by a branch need the same care. This excerpt used to compile:
+
+```text
+var r = if(cond()) &mut a else &mut b
+var m = &mut a
+*m = 3
+return *r
+```
+
+The result `r` may borrow either `a` or `b`, so both loans stay live until `r`'s last use. Mutating `a` while `r` is live is now rejected with `SAFE-BORROW-001`. Read through `r` before mutating `a`, and the loan ends at the last use, so the safe version still compiles.
+
+## Keeping safe code accepted
+
+Rejecting more is only half the job. A checker that rejects everything safe is easy to write and useless. The same changes added precision so common patterns stay accepted, including scoped tasks that are joined before their captures are touched again:
+
+```chemical
+public func main() : int {
+    var x = 0
+    std::concurrency.scope(|&mut x|(s : &mut std::concurrency.Scope) => {
+        var t = s.spawn(|&mut x|() => { *x = *x + 1 })
+        t.join()
+        *x = *x + 10
+    })
+    if(x != 11) { return 1 }
+    return 0
+}
+```
+
+The scope owns the worker; `join()` waits for it. Once `t.join()` returns, the task no longer borrows `x`, so the body can mutate `x` again. The value-returning helper produces a `ScopedTask<int>`, and the same join rule applies. Before the join, touching `x` is still rejected with `SAFE-SCOPED-002`: a live task still captures it. Unknown callbacks, indirect calls, escaped task handles, conditional joins and loop-carried handles also remain rejected, conservatively.
+
+Fields get the same treatment. Sibling fields of a struct are disjoint, so one worker can borrow `pair.a` while the surrounding body mutates `pair.b`:
+
+```chemical
+struct Pair {
+    var a : int
+    var b : int
+}
+
+public func main() : int {
+    var pair = Pair { a : 1, b : 2 }
+    std::concurrency.scope(|&mut pair|(s : &mut std::concurrency.Scope) => {
+        std::concurrency.scoped_spawn_closure_mut(s, ||(v : &mut int) => {
+            *v = *v + 1
+        }, &mut pair.a)
+        pair.b = pair.b + 2
+    })
+    if(pair.a != 2 || pair.b != 4) { return 2 }
+    return 0
+}
+```
+
+Indices, pointer arithmetic, casts and unknown bases still fall back to conservative rules.
+
+## What this does and does not mean
+
+Compile-time safety is a discipline, not a magic switch. Chemical's standard library and runtime internals still contain `unsafe` code, carefully audited; the checker keeps that surface small and pushes ordinary code to safe constructs. The goal is not "all unsafe is gone", it is that unsafe is explicit and rare.
+
+Some limits are deliberate. Legacy lifetime syntax remains accepted, and removing it is gated until its replacement is proven safer, simpler and at least as fast. Conservative rejections remain for patterns the compiler cannot yet prove safe. And these fixes are on `main`; they will ship in the next compiler release. No new release has shipped with them yet.
+
+If you want to try it, [open the playground](/playground) and write a small program, or read the source on [GitHub](https://github.com/chemicallang/chemical) and the language documentation at [docs.chemicallang.com](https://docs.chemicallang.com).
+#endmd
+    return page.toStringHtmlOnly()
+}
+
 func BlogIndexPage(page : &mut HtmlPage) {
     page_append_style(page, blog_css())
     #html {
@@ -141,6 +246,12 @@ func BlogIndexPage(page : &mut HtmlPage) {
                             <div class="post-meta"><span>2026-12-23</span><span class="post-tag">language design</span></div>
                             <h2>Your compiler is the template engine</h2>
                             <p>How HTML, CSS and Markdown became compiler macros, and why this blog has no template language, no bundler and no runtime parser.</p>
+                            <span class="post-read">Read the post &#8594;</span>
+                        </a>
+                        <a class="post-card" href="/blog/memory-safety-without-a-runtime">
+                            <div class="post-meta"><span>2026-12-30</span><span class="post-tag">memory safety</span></div>
+                            <h2>Memory Safety Without a Runtime</h2>
+                            <p>How Chemical rejects dangling pointers, dead-stack escapes and overlapping worker captures at compile time, without a garbage collector or hidden safety runtime.</p>
                             <span class="post-read">Read the post &#8594;</span>
                         </a>
                     </div>
@@ -164,6 +275,31 @@ func BlogPostPage(page : &mut HtmlPage) {
                         <div class="post-meta"><span>2026-12-23</span><span class="post-tag">language design</span></div>
                         <h1 class="article-title">Your compiler is the template engine</h1>
                         <p class="article-lede">No template language, no bundler, no runtime parser: the compiler already knows HTML, CSS and Markdown.</p>
+                        <div class="article-body">@(body)</div>
+                        <div class="article-foot">
+                            <a href="/blog" class="article-back">&#8592; All posts</a>
+                        </div>
+                    </article>
+                </div>
+            </main>
+            {Footer(page)}
+        </div>
+    }
+}
+
+func BlogMemorySafetyWithoutARuntimePage(page : &mut HtmlPage) {
+    var body = blog_post_body_memory_safety_without_a_runtime()
+    page_append_style(page, blog_css())
+    #html {
+        <div>
+            {GlobalStyles(page)}
+            {Header(page)}
+            <main class="blog-main">
+                <div class="container">
+                    <article class="article">
+                        <div class="post-meta"><span>2026-12-30</span><span class="post-tag">memory safety</span></div>
+                        <h1 class="article-title">Memory Safety Without a Runtime</h1>
+                        <p class="article-lede">How Chemical rejects dangling pointers, dead-stack escapes and overlapping worker captures at compile time, without a garbage collector or hidden safety runtime.</p>
                         <div class="article-body">@(body)</div>
                         <div class="article-foot">
                             <a href="/blog" class="article-back">&#8592; All posts</a>
